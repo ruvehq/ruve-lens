@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs"
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { style } from "../dist/style.js"
@@ -46,4 +47,14 @@ test("one decorative offline Ruve mark with internal paint references only",()=>
   assert.match(mark,/aria-hidden="true"/)
   assert.doesNotMatch(mark,/href|<script|<image|<foreignObject|\son\w+=/i)
   for (const [,id] of mark.matchAll(/url\(#(\w+)\)/g)) assert.ok(mark.includes('id="'+id+'"'))
+})
+
+test("HTML embeds the pinned CSS once and preserves the canonical ribbon geometry",()=>{
+  const css = readFileSync("vendor/ruve/ruve.css","utf8")
+  const svg = readFileSync("vendor/ruve/mark.svg","utf8")
+  const report = html(assess(demo()),true)
+  assert.equal(report.split(css).length,2)
+  assert.ok(report.includes(svg.slice(svg.indexOf("<g "),svg.indexOf("</svg>"))))
+  for (const [,name] of css.matchAll(/(--ruve-[\w-]+):/g))
+    assert.equal(report.split(name+":").length,2,name)
 })

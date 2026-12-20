@@ -1,2 +1,4 @@
 vendor/ruve/* text eol=lf
 src/theme-generated.ts text eol=lf
+ruve-assets.* text eol=lf
+check-tokens.sh text eol=lf

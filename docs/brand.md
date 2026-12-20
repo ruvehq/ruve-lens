@@ -4,9 +4,9 @@ Lens pins [ruvehq/ruve-assets 1.0.0](https://github.com/ruvehq/ruve-assets/tree/
 
 ## Updating the pin
 
-1. Review an immutable upstream revision, including the verifier, lock hashes, CSS and SVG. Replace the entire vendor directory from that revision's tokens directory. Update the pinned link above and check the upstream agent instructions.
+1. Review an immutable upstream revision, including the verifier, lock hashes, CSS and SVG. Replace the entire vendor directory from that revision's tokens directory. Write the upstream SHA with a trailing newline to `ruve-assets.commit`. From the repository root regenerate `sha256sum ruve-assets.commit vendor/ruve/* > ruve-assets.sha256` from the verified release. Update the pinned link above and check the upstream agent instructions.
 2. Run `python3 vendor/ruve/check.py` with Python 3.9 or newer. Run `npm run brand:sync` to regenerate `src/theme-generated.ts`. Review and commit the generated diff alongside the vendor files.
-3. Run `npm test`. Every build checks the three input hashes against release.lock and compares the embedded copy byte for byte. CI also runs the upstream CSS and contrast verifier. The lock detects accidental drift. Review establishes trust in the source.
+3. On Linux run `./check-tokens.sh` to verify all five files and the commit pin offline. Run `npm test`. Every build checks the three input hashes against release.lock and compares the embedded copy byte for byte. CI also runs the upstream CSS and contrast verifier. The lock detects accidental drift. Review establishes trust in the source.
 4. Use `node dist/cli.js demo --no-open` to inspect narrow and wide layouts offline in both color schemes. Compare `node dist/cli.js demo --format json` with the previous build for presentation-only changes.
 
 ## Offline rendering

@@ -14,7 +14,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node }}
-      - run: python3 vendor/ruve/check.py
+      - if: runner.os == 'Linux'
+        run: ./check-tokens.sh
       - run: npm ci --ignore-scripts
       - run: npm test
       - run: npm pack --dry-run --ignore-scripts
