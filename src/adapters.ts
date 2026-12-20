@@ -20,6 +20,7 @@ const verification = /^(?:(?:npm|pnpm|yarn|bun)(?: run)? (?:test|lint|build|type
 export function commandKind(raw: string): Kind {
   const command = raw.trim().replace(/\s+/g, " ")
   if (/[\n\r;|&\x60<>$]/.test(raw)) return "tool"
+  if (/^git commit(?: |$)/.test(command) && !/(?:^| )--(?:dry-run|help)(?: |$)| -h(?: |$)/.test(command)) return "commit"
   if (verification.test(command)) return "check"
   if (/^git (?:diff|show)(?: |$)/.test(command)) return "review"
   if (/^(?:cat|ls|rg|grep|find|head|tail|sed -n)(?: |$)/.test(command)) return "read"
@@ -138,7 +139,7 @@ export class Reader {
       for (const block of blocks) {
         if (type === "assistant" && block.type === "tool_use") start(block)
         if (type === "user" && block.type === "tool_result") {
-          record.results.push({id: str(block.tool_use_id), ok: block.is_error !== true})
+          record.results.push({id: str(block.tool_use_id), ok: block.is_error === undefined ? true : typeof block.is_error === "boolean" ? !block.is_error : undefined})
         }
       }
       if (type === "user" && !record.results.length && !row.isMeta) {
@@ -211,8 +212,10 @@ export class Reader {
       events.push(...r.events)
     }
     if (!events.length) return
-    if (events.some(e => e.operation && e.resultLine === undefined)) this.partial = true
+    const missingResults = events.filter(e => e.operation && e.resultLine === undefined).length
+    const unknownResults = events.filter(e => e.operation && e.resultLine !== undefined && e.ok === undefined).length
+    if (missingResults || unknownResults) this.partial = true
     const usage = { ...sum(byMessage.values()), ...shutdown }
-    return { id: digest(this.agent, this.sessionId || fallback), agent: this.agent, partial: this.partial, events, usage }
+    return { id: digest(this.agent, this.sessionId || fallback), agent: this.agent, partial: this.partial, events, usage, missingResults, unknownResults }
   }
 }

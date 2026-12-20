@@ -82,3 +82,38 @@ test("empty and malformed inputs do not create findings",t=>{
   assert.throws(()=>run("--agent","unknown"))
   assert.throws(()=>run("--days","0","--format","json"))
 })
+
+test("delivery snapshots are optional, bounded to UTC periods, deduplicated and private", t=>{
+  const {dir,run} = fixture(t)
+  const prs = join(dir,"prs.json"), runs = join(dir,"runs.json")
+  const args = ["analyze","--days","1","--as-of","2026-04-30"]
+  const json = (...flags)=>JSON.parse(run(...args,"--format","json",...flags))
+  assert.equal(json().delivery[0].accepted,null)
+  const merged = {number:1,createdAt:"2026-04-29T23:30:00Z",mergedAt:"2026-04-30T00:00:00Z",title:"PRIVATE_SENTINEL"}
+  writeFileSync(prs,JSON.stringify([merged,merged,null,{...merged,number:2,mergedAt:"2026-05-01T00:00:00Z"}]))
+  const rows = Array.from({length:10},(_,i)=>({databaseId:i+1,createdAt:i<5?merged.createdAt:merged.mergedAt,
+    conclusion:i<5?"success":"failure",name:"PRIVATE_SENTINEL"}))
+  writeFileSync(runs,JSON.stringify([...rows,{...rows[0],databaseId:12,conclusion:"cancelled"}]))
+  const flags = ["--prs",prs,"--runs",runs]
+  const report = json(...flags)
+  const [pr,ci] = report.delivery
+  assert.equal(pr.current.value,0.5)
+  assert.equal(pr.current.total,1)
+  assert.equal(pr.duplicates,1)
+  assert.equal(pr.skipped,1)
+  assert.equal(pr.previous.value,null)
+  assert.equal(pr.delta,null)
+  assert.equal(ci.skipped,1)
+  assert.equal(ci.current.value,0)
+  assert.equal(ci.delta,-100)
+  assert.match(ci.action,/failed runs/)
+  assert.doesNotMatch(JSON.stringify(report),/PRIVATE_SENTINEL/)
+  const out = join(dir,"delivery.html")
+  run(...args,...flags,"--no-open","--output",out)
+  const html = readFileSync(out,"utf8")
+  assert.match(html,/-100 pp/)
+  assert.doesNotMatch(html,/PRIVATE_SENTINEL/)
+  writeFileSync(prs,"PRIVATE_SENTINEL")
+  assert.throws(()=>json(...flags),/regular JSON array/)
+  assert.throws(()=>run("demo",...flags),/analyze only/)
+})

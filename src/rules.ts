@@ -191,5 +191,23 @@ export const rules: Rule[] = [
       const marker = e.find(x => x.kind === "compaction")
       return {hit: !!marker, anchors: [marker ?? e[0]]}
     }
+  },
+  {
+    id: "precommit", title: "Passing check before commit", group: "Verification",
+    classification: "Derived", direction: "context",
+    eligible: "sessions with a confirmed edit followed by a successful git commit command",
+    matched: "recorded a passing final check between the last edit and last commit command",
+    condition: "The last check started after the edit result and returned success before the commit started.",
+    limitation: "External hooks and manual checks are invisible. A command result cannot prove which files were committed.",
+    action: "Run the relevant tests on the final changes and wait for a passing result before committing.",
+    evaluate(events) {
+      const commit = events.findLast(x => x.kind === "commit" && x.ok === true)
+      if (!commit) return
+      const change = events.findLast(x => edit(x) && x.line < commit.line)
+      if (!change || (change.resultLine ?? change.line) >= commit.line) return
+      const last = events.findLast(x => check(x) && x.line > (change.resultLine ?? change.line) && x.line < commit.line)
+      if (last && (last.ok === undefined || !last.resultLine || last.resultLine >= commit.line)) return
+      return {hit:last?.ok === true, anchors:last ? [change,last,commit] : [change,commit]}
+    }
   }
 ]

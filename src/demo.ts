@@ -1,3 +1,4 @@
+import { normalize } from "./delivery.js"
 import { Reader } from "./adapters.js"
 import { agents, day, type Agent, type Session } from "./types.js"
 import type { Input } from "./assessment.js"
@@ -49,12 +50,24 @@ export function demo(days = 30, asOf = "2026-04-30", agent?: Agent): Input {
     }
     if ((j*5)%24 < (before ? 10 : 16)) call("bash","npm test", j !== 2 && j !== 5)
     if (j%5 === 0) call("bash","git diff")
+    if (j%3 !== 1) call("bash","git commit -m example")
     if (j%9 === 0) add(claude ? {type:"system",subtype:"compact_boundary"} : {type:"session.compaction_complete"})
     if (!claude) add({type:"assistant.message", data:{outputTokens: 440 + j*12}})
     const session = reader.finish(sessionId)!
     if (!agent || session.agent === agent) sessions.push(session)
   }
-  return {days, asOf, project: "payments-service", sessions,
+  return {days, asOf, delivery:syntheticDelivery(days,asOf), project: "payments-service", sessions,
     coverage: {matched:sessions.length, partial:0, unreadable:0, unrecognized:0, duplicates:0, stores:agent ? [agent] : [...agents]},
     artifacts: {instructions:["CLAUDE.md","AGENTS.md"], testSetup:true, skills:false, ci:true, gitHistory:true}}
+}
+
+function syntheticDelivery(days:number, asOf:string) {
+  const end = Date.parse(asOf+"T00:00:00Z")+day
+  const dates = Array.from({length:20},(_,i)=>end-(i+0.5)*days*day/10)
+  return {
+    prs:normalize("prs", dates.map((at,i)=>({number:i+1, mergedAt:new Date(at).toISOString(),
+      createdAt:new Date(at-(i%10+(i<10?4:9))*3600000).toISOString()}))),
+    runs:normalize("runs", dates.map((at,i)=>({databaseId:i+1, createdAt:new Date(at).toISOString(),
+      conclusion:i%10 < (i<10?7:9) ? "success":"failure"})))
+  }
 }

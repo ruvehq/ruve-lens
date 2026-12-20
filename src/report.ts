@@ -28,9 +28,10 @@ function indicator(i: Indicator) {
     <span class="bar"><b style="width:${c.rate ?? 0}%"></b></span>
     <strong>${pct(c.rate)}</strong><span class="fraction">${c.hits} / ${c.total}</span>
     <span class="change ${i.trend}">${delta(i)}</span></summary>
-    <div class="inside"><small>${i.group} · ${i.classification} · ${i.status} · ${i.id}</small>
+    <div class="inside"><small>${i.stage} · ${i.group} · ${i.classification} · ${i.status} · ${i.id}</small>
     <h3>${i.summary}</h3><p>The rule covers ${i.eligible}. ${i.condition} ${i.limitation}</p>
     ${c.total ? `<p class="tip"><b>Try next</b> &nbsp; ${i.action}</p>` : ""}
+    ${i.byAgent.map(x=>`<p><b>${labels[x.agent]}</b> · Previous ${pct(x.previous.rate)} (${x.previous.hits}/${x.previous.total}) → Current ${pct(x.current.rate)} (${x.current.hits}/${x.current.total}) · ${x.delta === null ? "Insufficient history" : x.delta + " pp"} · ${x.current.partial} of ${x.current.sessions} current sessions incomplete</p>`).join("")}
     ${events ? `<details class="evidence"><summary>Inspect evidence · ${c.total} sessions</summary>
     <p>Use <code>ruve-lens evidence &lt;session-id&gt;</code> in this project to locate the original log. A missing match shows the event that made the session eligible.</p>
     <div class="scroll"><table><thead><tr><th>UTC date</th><th>Agent</th><th>Session ID</th><th>Rule</th><th>Log lines</th></tr></thead><tbody>${events}</tbody></table></div></details>` : ""}
@@ -82,11 +83,24 @@ ${a.indicators.map(indicator).join("")}</div>
 ${a.indicators.map(i=>`<tr><td>${i.title}</td><td>${pct(i.previous.rate)} <span>(${i.previous.hits}/${i.previous.total})</span></td>
 <td>${pct(i.current.rate)}</td><td><div class="weeks">${i.weekly.map(b=>`<span title="${b.from} – ${b.through} · ${b.hits}/${b.total}" style="--rate:${b.rate ?? 0}%">${pct(b.rate)}</span>`).join("")}</div></td><td class="${i.trend}">${i.trend}</td></tr>`).join("")}
 </tbody></table></div></section>
+<section id="delivery"><h2>Repository outcomes</h2>
+<p>Lagging indicators from optional local exports. These cover the supplied repository sample across all contributors, independent of session filters. A change cannot establish agent impact. Check that both periods are covered before interpreting it.</p>
+<div class="tasks">${a.delivery.map(d=>{
+  const sample = (s:typeof d.current) => s.value === null ? "—" : s.value + d.unit + " (n=" + s.total + ")"
+  return `<article><small>GitHub CLI · --${d.source}</small><h3>${d.title}</h3>${d.supplied ?
+    `<p>${sample(d.previous)} → <b>${sample(d.current)}</b></p>
+    <p>${d.delta === null ? "Need five observations per period for change" : (d.delta > 0 ? "+" : "") + d.delta + (d.source === "prs" ? " h" : " pp")}</p>
+    <p>${d.source === "prs" ? "Open to merge, grouped by merge date." : "Success among success and failure runs, grouped by creation date."} Across all dates, ${d.accepted} accepted, ${d.skipped} skipped, ${d.duplicates} duplicates.</p>
+    ${d.action ? `<p class="tip">${d.action}</p>` : ""}
+    <details><summary>Inspect export rows</summary>${[d.previous,d.current].map((s,i)=>`<p>${i?"Current":"Previous"} · ${s.evidence.map(e=>"#"+e.row+" ("+new Date(e.at).toISOString().slice(0,10)+", "+Number(e.value.toFixed(2))+d.unit+")").join(", ") || "—"}</p>`).join("")}</details>` :
+    `<p>No export supplied. Add <code>--${d.source} ${d.source}.json</code> to analyze a local snapshot.</p>`}</article>`
+}).join("")}</div></section>
 <section id="resources"><h2>Resources &amp; coverage</h2>
 <p>Token totals include only recorded values. Parentheses show sessions reporting that field. Active time sums gaps of up to five minutes between recorded actions.</p>
 <div class="panel scroll"><table><thead><tr><th>Agent</th><th>Sessions</th><th>Input</th><th>Output</th><th>Cache read</th><th>Cache write</th><th>Median active</th></tr></thead><tbody>
 ${agentRows.map(x=>`<tr><td>${labels[x.agent]}</td><td>${x.sessions}</td>${[x.input,x.output,x.cacheRead,x.cacheWrite].map(u=>`<td>${fmt(u.total)} <span>(${u.reporting})</span></td>`).join("")}<td>${Math.round(x.medianActiveSeconds!/60)} min</td></tr>`).join("")}
 </tbody></table></div>
+${agentRows.map(x=>`<p>${labels[x.agent]} · ${x.partial} incomplete sessions · ${x.missingResults} calls without results · ${x.unknownResults} results without a usable status</p>`).join("")}
 <details class="method"><summary>Session durations and recorded tokens</summary><div class="scroll"><table><thead><tr><th>Session</th><th>Agent</th><th>Elapsed</th><th>Active estimate</th><th>Input</th><th>Output</th></tr></thead><tbody>
 ${a.resources.sessions.map(x=>`<tr><td><code>${x.id}</code></td><td>${labels[x.agent]}</td><td>${x.elapsedSeconds}s</td><td>${x.activeSeconds}s</td><td>${fmt(x.tokens.input ?? null)}</td><td>${fmt(x.tokens.output ?? null)}</td></tr>`).join("")}</tbody></table></div></details>
 <h3>Project setup</h3><p>Current snapshot only. File presence cannot establish usage.</p>

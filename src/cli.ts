@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { snapshot } from "./delivery.js"
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs"
 import { homedir } from "node:os"
 import { join, resolve } from "node:path"
@@ -14,6 +15,7 @@ import { agents, framework, type Agent } from "./types.js"
 const help = `Ruve Lens · deterministic local practice reports
   ruve-lens [analyze] [--days 30] [--as-of YYYY-MM-DD] [--agent claude-code|copilot-cli]
                       [--source <file-or-directory>] [--format html|json] [--output <new-file>] [--no-open]
+                      [--prs merged.json] [--runs runs.json]
   ruve-lens demo      Run a synthetic example
   ruve-lens doctor    Check source and project coverage
   ruve-lens explain [indicator]
@@ -32,6 +34,7 @@ function reports() {
 
 async function main() {
   const {positionals, values} = parseArgs({allowPositionals:true, options: {
+    prs:{type:"string"}, runs:{type:"string"},
     days:{type:"string"}, "as-of":{type:"string"}, agent:{type:"string"}, source:{type:"string"},
     format:{type:"string", default:"html"}, output:{type:"string"}, "no-open":{type:"boolean"},
     help:{type:"boolean", short:"h"}
@@ -56,6 +59,7 @@ async function main() {
   if (values.source === "" || values.output === "") throw new Error("Expected a nonempty path.")
   if (values.output && values.format === "html" && !/\.html?$/i.test(values.output)) throw new Error("HTML output must end with .html or .htm.")
   if (command === "demo" && values.source) throw new Error("Demo uses synthetic data only.")
+  if (command !== "analyze" && (values.prs !== undefined || values.runs !== undefined)) throw new Error("Use --prs and --runs with analyze only.")
   const input = command === "demo" ? demo(days, asOf, agent) :
     await discover({root:projectRoot(process.cwd()), source:values.source, agent})
   if (command === "doctor") {
@@ -69,7 +73,8 @@ async function main() {
     if (!path) throw new Error("No matching session ID. Use the original project and source.")
     return console.log(JSON.stringify(path))
   }
-  const result = assess({...input, days, asOf})
+  const delivery = "delivery" in input ? input.delivery : {prs:snapshot("prs",values.prs), runs:snapshot("runs",values.runs)}
+  const result = assess({...input, days, asOf, delivery})
   const json = values.format === "json"
   const content = json ? JSON.stringify(result, null, 2) : html(result, command === "demo")
   if (json && !values.output) return console.log(content)

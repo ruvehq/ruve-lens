@@ -88,3 +88,37 @@ test("Claude branches and repeated usage snapshots count once", () => {
   assert.deepEqual(result.events.map(e=>e.line),[1,3,4])
   assert.deepEqual(result.usage,{input:5,output:10})
 })
+
+test("both sources distinguish missing results and malformed statuses",()=>{
+  for (const claude of [true,false]) {
+    const reader = new Reader()
+    function add(row,line) {
+      reader.add(JSON.stringify({...row,timestamp:"2026-04-20T10:00:00Z"}),line)
+    }
+    for (const id of [1,2]) add(claude ?
+      {type:"assistant",message:{content:[{type:"tool_use",id:String(id),name:"Edit"}]}} :
+      {type:"tool.execution_start",data:{toolName:"edit",toolCallId:String(id)}},id)
+    add(claude ? {type:"user",message:{content:[{type:"tool_result",tool_use_id:"1",is_error:"false"}]}} :
+      {type:"tool.execution_complete",data:{toolCallId:"1"}},3)
+    const result = run([reader.finish("fixture")])
+    assert.equal(result.coverage.excludedPartial,1)
+    assert.equal(result.resources.byAgent[0].missingResults,1)
+    assert.equal(result.resources.byAgent[0].unknownResults,1)
+    assert.equal(byId(result,"verification").current.rate,null)
+  }
+})
+
+test("precommit requires a completed final check and preserves agent denominators",()=>{
+  const item = byId(assess(session),"precommit")
+  assert.equal(item.byAgent.length,2)
+  assert.equal(item.byAgent.reduce((n,x)=>n+x.current.total,0),item.current.total)
+  assert.equal(commandKind("git commit --dry-run"),"tool")
+  assert.equal(commandKind("git commit && npm test"),"tool")
+  const rule = rules.find(r=>r.id==="precommit")
+  const edit = {kind:"edit",line:1,resultLine:2,ok:true}
+  const check = {kind:"check",line:3,resultLine:4,ok:true}
+  const commit = {kind:"commit",line:5,resultLine:6,ok:true}
+  assert.equal(rule.evaluate([edit,check,commit]).hit,true)
+  assert.equal(rule.evaluate([edit,{...check,resultLine:7},commit]),undefined)
+  assert.equal(rule.evaluate([edit,check,{...edit,line:4,resultLine:4},commit]).hit,false)
+})

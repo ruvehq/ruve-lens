@@ -40,7 +40,7 @@ Reports default to a new private directory under the OS user data folder in `ruv
 
 Suppose a successful edit is followed by a test command in 8 of 12 eligible sessions. The verification rule reports the observed rate, shows event references and suggests a post-edit check. A test outside the recorded session is invisible. The rule cannot determine why evidence is missing.
 
-[Framework 0.1](docs/framework.md) specifies all indicators, evidence types, thresholds, source limitations and privacy boundaries. No combined score, peer comparison, employee ranking or claim of productivity saved is produced.
+[Framework 0.2](docs/framework.md) specifies all indicators, evidence types, thresholds, source limitations and privacy boundaries. No combined score, peer comparison, employee ranking or claim of productivity saved is produced.
 
 ## Contribute
 
@@ -49,3 +49,17 @@ Run `npm test` to compile and run the suite. Add reviewed rules in `src/rules.ts
 The deterministic-only requirement applies to every contribution, including features disabled by default. CI checks the dependency and import boundaries, report content and repeatability. Reviewers must also inspect new code and data files. Static checks alone cannot establish the properties of arbitrary future code.
 
 Apache License 2.0. See [LICENSE](LICENSE).
+
+## Compare delivery outcomes
+
+Open the demo and expand **Passing check before commit** to see agent-specific counts and source lines. **Repository outcomes** shows synthetic PR and workflow comparisons. For a real report, supply either or both local files from the same project. Lens never invokes GitHub or Git.
+
+Optional preparation with an authenticated GitHub CLI contacts GitHub. Use new filenames in a private directory outside the checkout. Increase the limit if the sample does not span both windows.
+
+```sh
+gh pr list --state merged --limit 500 --json number,createdAt,mergedAt > ../prs.json
+gh run list --limit 500 --json databaseId,createdAt,conclusion > ../runs.json
+node dist/cli.js analyze --days 30 --prs ../prs.json --runs ../runs.json --no-open
+```
+
+Already have snapshots? Skip the first two commands. Pin the final UTC date with `--as-of YYYY-MM-DD` and use `--format json` for machine-readable evidence. The installed command works from any project. Repository samples are independent of the agent filter. Confirm source and date coverage yourself before drawing conclusions.

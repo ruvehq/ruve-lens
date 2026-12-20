@@ -1,7 +1,9 @@
+import { delivery, type Delivery } from "./delivery.js"
 import { agents, day, framework, type Artifacts, type Coverage, type Evidence, type Session } from "./types.js"
 import { rules } from "./rules.js"
 
 export interface Input {
+  delivery?: Delivery
   sessions: Session[]
   artifacts: Artifacts
   project: string
@@ -45,7 +47,8 @@ function resourceSummary(sessions: Session[]) {
     return {
       id: s.id, agent: s.agent, activeSeconds: Math.round(activeMs/1000),
       elapsedSeconds: Math.round(Math.max(0, s.events.at(-1)!.at - s.events[0].at)/1000),
-      tokens: s.usage, partial: s.partial
+      tokens: s.usage, partial: s.partial,
+      missingResults:s.missingResults ?? 0, unknownResults:s.unknownResults ?? 0
     }
   })
   const byAgent = agents.map(agent => {
@@ -56,7 +59,10 @@ function resourceSummary(sessions: Session[]) {
       return { total: nums.length ? nums.reduce((a,b) => a+b, 0) : null, reporting: nums.length }
     }
     return {
-      agent, sessions: rows.length, input: usage("input"), output: usage("output"),
+      agent, sessions: rows.length, partial:rows.filter(r=>r.partial).length,
+      missingResults:rows.reduce((n,r)=>n+r.missingResults,0),
+      unknownResults:rows.reduce((n,r)=>n+r.unknownResults,0),
+      input: usage("input"), output: usage("output"),
       cacheRead: usage("cacheRead"), cacheWrite: usage("cacheWrite"),
       medianActiveSeconds: active.length ? Math.round((active[Math.floor((active.length-1)/2)] + active[Math.floor(active.length/2)])/2) : null
     }
@@ -102,7 +108,18 @@ export function assess(input: Input) {
         (delta > 0) === (rule.direction === "higher") ? "improving" : "declining"
     const summary = !now.total ? "No eligible sessions." :
       now.hits + " of " + now.total + " eligible sessions " + rule.matched + "."
-    return { ...definition, summary, status, current: now, previous: {hits: prior.hits, total: prior.total, rate: prior.rate},
+    const byAgent = agents.map(agent => {
+      function sample(rows: Session[]) {
+        const subset = rows.filter(s => s.agent === agent)
+        const {hits,total,rate} = measure(rule,subset,false)
+        return {sessions:subset.length, partial:subset.filter(s=>s.partial).length, hits,total,rate}
+      }
+      const a = sample(current), b = sample(previous)
+      return {agent, current:a, previous:b, delta:a.total >= 5 && b.total >= 5 ? a.rate! - b.rate! : null}
+    }).filter(x=>x.current.sessions || x.previous.sessions)
+    const stage = ["Outcomes","Friction"].includes(rule.group) ? "Lagging" :
+      rule.group === "Resources" ? "Context" : "Leading"
+    return { ...definition, stage, byAgent, summary, status, current: now, previous: {hits: prior.hits, total: prior.total, rate: prior.rate},
       delta, trend, weekly, evidence, good }
   })
   // Ties retain the published registry order. Never prioritize text heuristics.
@@ -112,6 +129,7 @@ export function assess(input: Input) {
     .sort((a,b) => (b.current.total-b.good) - (a.current.total-a.good)).slice(0,3).map(i => i.id)
   const partial = current.filter(s => s.partial).length
   return {
+    delivery: delivery(input.delivery ?? {},start,end),
     framework, project, window: {from: date(start), through: asOf, days, previousFrom: date(start-days*day)},
     coverage: {...coverage, current: current.length, previous: previous.length, excludedPartial: partial},
     artifacts, strengths, priorities, indicators, resources: resourceSummary(current)
