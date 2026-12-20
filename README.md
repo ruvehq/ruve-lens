@@ -82,3 +82,5 @@ node dist/cli.js analyze --prs ../prs.json --plans ../plans.json --as-of 2026-04
 ```
 
 Start with `doctor` for a JSON coverage check. It reports missing inputs, skipped rows, unmatched numbers and fixes without exporting transcripts or report evidence. Adjust the date for your data. In the report, expand **Inspect linked export rows** to trace missing evidence to the original array positions. See [the framework](docs/framework.md) for definitions and limitations.
+
+See [Report theme](docs/brand.md) for Ruve asset provenance, offline typography and accessibility checks.

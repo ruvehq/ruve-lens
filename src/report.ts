@@ -1,3 +1,4 @@
+import { mark } from "./brand.js"
 import type { Assessment } from "./assessment.js"
 import { style } from "./style.js"
 
@@ -54,7 +55,7 @@ export function html(a: Assessment, demo = false): string {
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ruve Lens · ${escape(a.project)}</title><style>${style}</style></head>
-<body id="overview"><header><div class="wrap top"><a class="brand" href="#overview"><span class="lens"></span>Ruve Lens</a>
+<body id="overview"><header><div class="wrap top"><a class="brand" href="#overview">${mark}<span>Ruve Lens</span></a>
 <nav><a href="#practices">Practices</a><a href="#actions">Next steps</a><a href="#progress">Progress</a><a href="#resources">Resources</a></nav>
 <span class="private"><i></i> Offline report</span></div></header>
 <main class="wrap">
