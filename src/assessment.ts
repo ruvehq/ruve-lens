@@ -1,4 +1,4 @@
-import { delivery, type Delivery } from "./delivery.js"
+import { delivery, planning, type Delivery } from "./delivery.js"
 import { agents, day, framework, type Artifacts, type Coverage, type Evidence, type Session } from "./types.js"
 import { rules } from "./rules.js"
 
@@ -129,6 +129,7 @@ export function assess(input: Input) {
     .sort((a,b) => (b.current.total-b.good) - (a.current.total-a.good)).slice(0,3).map(i => i.id)
   const partial = current.filter(s => s.partial).length
   return {
+    planning: planning(input.delivery ?? {},start,end),
     delivery: delivery(input.delivery ?? {},start,end),
     framework, project, window: {from: date(start), through: asOf, days, previousFrom: date(start-days*day)},
     coverage: {...coverage, current: current.length, previous: previous.length, excludedPartial: partial},

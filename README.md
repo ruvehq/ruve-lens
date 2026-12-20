@@ -40,7 +40,7 @@ Reports default to a new private directory under the OS user data folder in `ruv
 
 Suppose a successful edit is followed by a test command in 8 of 12 eligible sessions. The verification rule reports the observed rate, shows event references and suggests a post-edit check. A test outside the recorded session is invisible. The rule cannot determine why evidence is missing.
 
-[Framework 0.2](docs/framework.md) specifies all indicators, evidence types, thresholds, source limitations and privacy boundaries. No combined score, peer comparison, employee ranking or claim of productivity saved is produced.
+[Framework 0.3](docs/framework.md) specifies all indicators, evidence types, thresholds, source limitations and privacy boundaries. No combined score, peer comparison, employee ranking or claim of productivity saved is produced.
 
 ## Contribute
 
@@ -63,3 +63,22 @@ node dist/cli.js analyze --days 30 --prs ../prs.json --runs ../runs.json --no-op
 ```
 
 Already have snapshots? Skip the first two commands. Pin the final UTC date with `--as-of YYYY-MM-DD` and use `--format json` for machine-readable evidence. The installed command works from any project. Repository samples are independent of the agent filter. Confirm source and date coverage yourself before drawing conclusions.
+
+## Link approved plans to merged PRs
+
+Use a private, single-repository JSON array alongside the merged PR export. Each plan needs the same numeric PR number as its PR row. Only use recorded approvals. Omit revision history when unknown. An empty array asserts a complete history with no revisions.
+
+```json
+[
+  {"number":42,"approvedAt":"2026-04-18T10:00:00Z","specRevisions":["2026-04-19T13:00:00Z"]},
+  {"number":43,"approvedAt":"2026-04-19T11:00:00Z","specRevisions":[]},
+  {"number":44,"approvedAt":"2026-04-20T09:00:00Z"}
+]
+```
+
+```sh
+node dist/cli.js doctor --prs ../prs.json --plans ../plans.json --as-of 2026-04-30
+node dist/cli.js analyze --prs ../prs.json --plans ../plans.json --as-of 2026-04-30 --no-open
+```
+
+Start with `doctor` for a JSON coverage check. It reports missing inputs, skipped rows, unmatched numbers and fixes without exporting transcripts or report evidence. Adjust the date for your data. In the report, expand **Inspect linked export rows** to trace missing evidence to the original array positions. See [the framework](docs/framework.md) for definitions and limitations.

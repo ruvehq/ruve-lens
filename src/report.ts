@@ -95,6 +95,7 @@ ${a.indicators.map(i=>`<tr><td>${i.title}</td><td>${pct(i.previous.rate)} <span>
     <details><summary>Inspect export rows</summary>${[d.previous,d.current].map((s,i)=>`<p>${i?"Current":"Previous"} · ${s.evidence.map(e=>"#"+e.row+" ("+new Date(e.at).toISOString().slice(0,10)+", "+Number(e.value.toFixed(2))+d.unit+")").join(", ") || "—"}</p>`).join("")}</details>` :
     `<p>No export supplied. Add <code>--${d.source} ${d.source}.json</code> to analyze a local snapshot.</p>`}</article>`
 }).join("")}</div></section>
+${planReport(a.planning)}
 <section id="resources"><h2>Resources &amp; coverage</h2>
 <p>Token totals include only recorded values. Parentheses show sessions reporting that field. Active time sums gaps of up to five minutes between recorded actions.</p>
 <div class="panel scroll"><table><thead><tr><th>Agent</th><th>Sessions</th><th>Input</th><th>Output</th><th>Cache read</th><th>Cache write</th><th>Median active</th></tr></thead><tbody>
@@ -108,4 +109,21 @@ ${a.resources.sessions.map(x=>`<tr><td><code>${x.id}</code></td><td>${labels[x.a
 <p>Sources detected &nbsp; ${c.stores.map(x=>labels[x]).join(" · ") || "None"} &nbsp; / &nbsp; ${c.matched} matching sessions across all dates &nbsp; / &nbsp; ${c.duplicates} duplicate logs skipped</p></section>
 <footer>Ruve Lens &nbsp; / &nbsp; Framework ${a.framework} &nbsp; / &nbsp; UTC dates &nbsp; / &nbsp; ${demo ? "Synthetic example data" : "Local analysis"}</footer>
 </main></body></html>`
+}
+
+function planReport(p:Assessment["planning"]) {
+  const periods = [p.previous,p.current]
+  const value = (n:number|null,unit:string)=>n === null ? "—" : n+unit
+  return `<section id="plans"><h2>From plan approval to merge</h2>
+<p>Explicit PR links only. A spec revision after approval and through merge is a rework proxy. It may reflect intentional scope changes. Neither measure identifies an author or agent effect.</p>
+<div class="panel scroll"><table><thead><tr><th>Period</th><th>Merged PRs</th><th>Approvals</th><th>Median to merge</th><th>Revision histories</th><th>Revised specs</th></tr></thead><tbody>
+${periods.map((s,i)=>`<tr><td>${i?"Current":"Previous"}</td><td>${s.merged ?? "—"}</td><td>${s.approvals}</td><td>${value(s.medianHours," h")}</td><td>${s.histories}</td><td>${value(s.revisedPercent,"%")}${s.histories ? " ("+s.revised+"/"+s.histories+")" : ""}</td></tr>`).join("")}
+</tbody></table></div>
+<p>Change with five eligible PRs per period · Median ${value(p.hoursDelta," h")} · Revised share ${value(p.revisedDelta," pp")}</p>
+${p.supplied ? `<p>Plan export across all dates · ${p.invalidId} invalid IDs · ${p.duplicates} duplicate rows · ${p.unmatched ?? "—"} unmatched numbers</p>` : ""}
+${periods.map((s,i)=>Object.keys(s.reasons).length ? `<p><b>${i?"Current":"Previous"}</b> · ${Object.entries(s.reasons).map(([reason,n])=>n+" × "+escape(reason)).join(" · ")}</p>` : "").join("")}
+${p.guidance.length ? `<p class="tip">${p.guidance.map(escape).join(" ")}</p>` : ""}
+${periods.some(s=>s.merged) ? `<details class="method"><summary>Inspect linked export rows</summary><div class="scroll"><table>
+<thead><tr><th>Period</th><th>PR row</th><th>Plan row</th><th>Hours</th><th>Revised</th><th>Missing evidence</th></tr></thead><tbody>
+${periods.map((s,i)=>s.evidence.map(e=>`<tr><td>${i?"Current":"Previous"}</td><td>${e.prRow}</td><td>${e.planRow ?? "—"}</td><td>${e.hours?.toFixed(2) ?? "—"}</td><td>${e.revised === null ? "—" : e.revised ? "Yes" : "No"}</td><td>${escape(e.reason ?? "—")}</td></tr>`).join("")).join("")}</tbody></table></div></details>` : ""}</section>`
 }

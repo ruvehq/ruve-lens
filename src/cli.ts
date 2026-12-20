@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { snapshot } from "./delivery.js"
+import { planSnapshot, snapshot } from "./delivery.js"
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs"
 import { homedir } from "node:os"
 import { join, resolve } from "node:path"
@@ -15,7 +15,7 @@ import { agents, framework, type Agent } from "./types.js"
 const help = `Ruve Lens · deterministic local practice reports
   ruve-lens [analyze] [--days 30] [--as-of YYYY-MM-DD] [--agent claude-code|copilot-cli]
                       [--source <file-or-directory>] [--format html|json] [--output <new-file>] [--no-open]
-                      [--prs merged.json] [--runs runs.json]
+                      [--prs merged.json] [--runs runs.json] [--plans plans.json]
   ruve-lens demo      Run a synthetic example
   ruve-lens doctor    Check source and project coverage
   ruve-lens explain [indicator]
@@ -34,7 +34,7 @@ function reports() {
 
 async function main() {
   const {positionals, values} = parseArgs({allowPositionals:true, options: {
-    prs:{type:"string"}, runs:{type:"string"},
+    plans:{type:"string"}, prs:{type:"string"}, runs:{type:"string"},
     days:{type:"string"}, "as-of":{type:"string"}, agent:{type:"string"}, source:{type:"string"},
     format:{type:"string", default:"html"}, output:{type:"string"}, "no-open":{type:"boolean"},
     help:{type:"boolean", short:"h"}
@@ -59,22 +59,28 @@ async function main() {
   if (values.source === "" || values.output === "") throw new Error("Expected a nonempty path.")
   if (values.output && values.format === "html" && !/\.html?$/i.test(values.output)) throw new Error("HTML output must end with .html or .htm.")
   if (command === "demo" && values.source) throw new Error("Demo uses synthetic data only.")
-  if (command !== "analyze" && (values.prs !== undefined || values.runs !== undefined)) throw new Error("Use --prs and --runs with analyze only.")
+  if (!["analyze","doctor"].includes(command) && (values.plans !== undefined || values.prs !== undefined || values.runs !== undefined)) throw new Error("Snapshot flags require analyze or doctor.")
   const input = command === "demo" ? demo(days, asOf, agent) :
     await discover({root:projectRoot(process.cwd()), source:values.source, agent})
-  if (command === "doctor") {
-    const {coverage,artifacts} = input
-    console.log(JSON.stringify({framework,coverage,artifacts},null,2))
-    if (!coverage.matched) console.log("No matching sessions. Check the current project, log permissions, working directory metadata and --source.")
-    return
-  }
   if (command === "evidence" && "locations" in input) {
     const path = id && input.locations.get(id)
     if (!path) throw new Error("No matching session ID. Use the original project and source.")
     return console.log(JSON.stringify(path))
   }
-  const delivery = "delivery" in input ? input.delivery : {prs:snapshot("prs",values.prs), runs:snapshot("runs",values.runs)}
+  const delivery = "delivery" in input ? input.delivery : {plans:planSnapshot(values.plans), prs:snapshot("prs",values.prs), runs:snapshot("runs",values.runs)}
   const result = assess({...input, days, asOf, delivery})
+  const {coverage,artifacts,planning} = result
+  if (command === "doctor") {
+    const guidance = [...planning.guidance]
+    if (!coverage.matched) guidance.unshift("No matching sessions. Run inside the project and check --source and recorded working directories.")
+    else if (!coverage.current) guidance.unshift("Logs found outside this period. Check --as-of and --days.")
+    if (coverage.excludedPartial) guidance.unshift("Incomplete sessions excluded. Check tool completions and export complete logs.")
+    const summary = ({evidence,...counts}:typeof planning.current)=>counts
+    const sources = result.delivery.map(({source,supplied,accepted,skipped,duplicates,current,previous})=>
+      ({source,supplied,accepted,skipped,duplicates,current:current.total,previous:previous.total}))
+    return console.log(JSON.stringify({framework,coverage,artifacts,sources,guidance,planning:{...planning,
+      current:summary(planning.current),previous:summary(planning.previous)}},null,2))
+  }
   const json = values.format === "json"
   const content = json ? JSON.stringify(result, null, 2) : html(result, command === "demo")
   if (json && !values.output) return console.log(content)
@@ -82,6 +88,13 @@ async function main() {
   writeFileSync(path, content + "\n", { flag:"wx", mode:0o600 })
   console.log("Ruve Lens · " + result.coverage.current + " sessions · " + result.strengths.length +
     " strengths · " + result.priorities.length + " next steps\n" + path)
+  if (planning.supplied || delivery?.prs) {
+    const c = planning.current
+    console.log("Merged PRs " + (c.merged ?? "—") + " · approvals " + c.approvals + " · histories " + c.histories +
+      " · median hours " + (c.medianHours ?? "—") + " · revised % " + (c.revisedPercent ?? "—"))
+    for (const [reason,n] of Object.entries(c.reasons)) console.log(n+" × "+reason)
+    for (const tip of planning.guidance) console.log(tip)
+  }
   if (!json && !values["no-open"]) openReport(path)
 }
 

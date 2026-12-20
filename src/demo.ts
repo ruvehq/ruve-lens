@@ -1,4 +1,4 @@
-import { normalize } from "./delivery.js"
+import { normalize, normalizePlans } from "./delivery.js"
 import { Reader } from "./adapters.js"
 import { agents, day, type Agent, type Session } from "./types.js"
 import type { Input } from "./assessment.js"
@@ -65,6 +65,9 @@ function syntheticDelivery(days:number, asOf:string) {
   const end = Date.parse(asOf+"T00:00:00Z")+day
   const dates = Array.from({length:20},(_,i)=>end-(i+0.5)*days*day/10)
   return {
+    plans:normalizePlans(dates.map((at,i)=>({number:i+1,
+      approvedAt:i%10 === 9 ? null : new Date(at-(i+10)*3600000).toISOString(),
+      specRevisions:i%10 === 8 ? undefined : i%10 < (i<10?2:4) ? [new Date(at-3600000).toISOString()] : []}))),
     prs:normalize("prs", dates.map((at,i)=>({number:i+1, mergedAt:new Date(at).toISOString(),
       createdAt:new Date(at-(i%10+(i<10?4:9))*3600000).toISOString()}))),
     runs:normalize("runs", dates.map((at,i)=>({databaseId:i+1, createdAt:new Date(at).toISOString(),

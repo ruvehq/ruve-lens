@@ -1,4 +1,4 @@
-# Ruve Lens Framework 0.2.0
+# Ruve Lens Framework 0.3.0
 
 ## Deterministic contract
 
@@ -66,3 +66,11 @@ Use the field sets in the README from [gh pr list](https://cli.github.com/manual
 - Workflow success is the percentage of runs with success among success and failure conclusions, grouped by creation date. Other conclusions and pending runs are excluded. A run is a workflow, potentially unrelated to testing. Reruns can change the snapshot.
 - Dates use UTC ISO timestamps ending in Z. Evidence includes one-based array positions, epoch milliseconds and numeric measurements (100 or 0 for workflow success). Keep the original snapshots to locate those rows. Extra fields, identifiers and paths are omitted.
 - Compare rounded values at two decimal places with at least five eligible rows per window. Longer median cycles or lower success rates trigger investigation suggestions. These never affect personal priorities. Limited exports, incomplete recent runs and differences in workflow mix can bias comparisons. Lens cannot verify repository identity, exhaustive coverage or links between agent activity and delivery.
+
+## Framework 0.3 changes
+
+The optional local `--plans` snapshot follows the same file and UTC timestamp rules as PR exports. Use one repository per pair of files. Lens trusts the caller to verify repository identity. It joins only exact positive safe integer PR numbers. It does not link sessions, inspect text, infer approvals, identify authors or attribute outcomes to an agent. Unmatched numbers and duplicate plan rows count across all dates. Evidence uses one-based array positions, never original identifiers.
+
+For each accepted PR in its merge window, measure hours from explicit approval through merge, including waiting time. Approval can precede PR creation. Approval after merge or an invalid approval removes both measures. Duplicate PR rows with conflicting usable merge dates are excluded from plan metrics even though the original PR cycle summary retains the first valid row. Equivalent plan rows collapse after sorting and deduplicating revision instants. Disagreeing approval times or revision histories exclude that PR from both measures. Missing or non-array history is unknown. A malformed revision timestamp invalidates history alone.
+
+The first measure is median approval-to-merge hours. The second is the percentage of PRs with known approvals and complete revision arrays containing at least one timestamp strictly after approval and at or before merge. Repeated timestamps count once. Empty arrays and histories wholly outside the interval are observed negatives. This is a proxy for specification rework. It cannot distinguish scope changes, clarifications and corrections. Missing data may bias either sample. Each delta independently requires five eligible observations per period and compares values rounded to two decimals. Both measures are descriptive and excluded from strengths and priorities.

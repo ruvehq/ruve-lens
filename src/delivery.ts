@@ -2,8 +2,8 @@ import { lstatSync, readFileSync } from "node:fs"
 
 type Source = "prs" | "runs"
 type Observation = {row:number, at:number, value:number}
-type Snapshot = {records:Observation[], skipped:number, duplicates:number}
-export type Delivery = Partial<Record<Source, Snapshot>>
+type Snapshot = {conflicts:Set<number>, prRows:Map<number,number>, records:Observation[], skipped:number, duplicates:number}
+export type Delivery = Partial<Record<Source, Snapshot>> & {plans?: Plans}
 
 function instant(value: unknown) {
   if (typeof value !== "string" || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z$/.test(value)) return NaN
@@ -11,10 +11,11 @@ function instant(value: unknown) {
   return Number.isFinite(time) && new Date(time).toISOString().slice(0,10) === value.slice(0,10) ? time : NaN
 }
 
-// Keep only an array position, UTC timestamp and numeric measurement.
+// Keep the PR join index separate from exported observations.
 export function normalize(source: Source, rows: unknown): Snapshot {
   if (!Array.isArray(rows)) throw new Error("Expected an array")
-  const seen = new Set<number>()
+  const seen = new Map<number,number>()
+  const conflicts = new Set<number>()
   const records: Observation[] = []
   let skipped = 0, duplicates = 0
   rows.forEach((r,index) => {
@@ -28,19 +29,34 @@ export function normalize(source: Source, rows: unknown): Snapshot {
       skipped++
       return
     }
-    if (seen.has(id)) { duplicates++; return }
-    seen.add(id)
+    const first = seen.get(id)
+    if (first !== undefined) {
+      duplicates++
+      if (pr && instant(rows[first-1].mergedAt) !== at) conflicts.add(first)
+      return
+    }
+    seen.set(id,index+1)
     records.push({row:index+1, at, value})
   })
-  return {records, skipped, duplicates}
+  return {records, skipped, duplicates, conflicts, prRows:source === "prs" ? seen : new Map()}
 }
 
 export function snapshot(source: Source, path?: string) {
+  return readArray(source,path,rows=>normalize(source,rows))
+}
+
+export function planSnapshot(path?:string) {
+  return readArray("plans",path,normalizePlans)
+}
+
+function readArray<T>(source:string, path:string|undefined, parse:(rows:unknown[])=>T) {
   if (path === undefined) return
   try {
     const stat = lstatSync(path)
     if (!stat.isFile() || stat.size > 16*1024*1024) throw new Error()
-    return normalize(source, JSON.parse(readFileSync(path,"utf8")))
+    const rows = JSON.parse(readFileSync(path,"utf8"))
+    if (!Array.isArray(rows)) throw new Error()
+    return parse(rows)
   } catch {
     throw new Error("Expected --" + source + " to name a regular JSON array file up to 16 MiB.")
   }
@@ -70,4 +86,90 @@ export function delivery(input: Delivery, start:number, end:number) {
       duplicates:data?.duplicates ?? null, current, previous, delta,
       action:delta !== null && (pr ? delta > 0 : delta < 0) ? action : null}
   })
+}
+
+interface Plan {
+  row:number
+  approved:number
+  revisions:number[] | null
+  conflict:boolean
+}
+type Plans = ReturnType<typeof normalizePlans>
+
+export function normalizePlans(rows:unknown[]) {
+  const index = new Map<number,Plan>()
+  let invalidId = 0, duplicates = 0
+  rows.forEach((item,i)=>{
+    const r = item as Record<string,unknown> | null
+    const id = r?.number
+    if (typeof id !== "number" || !Number.isSafeInteger(id) || id <= 0) { invalidId++; return }
+    const approved = instant(r?.approvedAt)
+    const revisions = Array.isArray(r?.specRevisions) ?
+      [...new Set<number>(r.specRevisions.map(instant))].sort((a,b)=>a-b) : null
+    const prior = index.get(id)
+    if (!prior) {
+      index.set(id,{row:i+1,approved,revisions,conflict:false})
+      return
+    }
+    duplicates++
+    if (prior.approved !== approved || JSON.stringify(prior.revisions) !== JSON.stringify(revisions))
+      prior.conflict = true
+  })
+  return {index, invalidId, duplicates}
+}
+
+export function planning(input:Delivery, start:number, end:number) {
+  const {prs,plans} = input
+  const linked = new Map<number,Plan>()
+  let unmatched = 0
+  for (const [id,plan] of plans?.index ?? []) {
+    const row = prs?.prRows.get(id)
+    if (row) linked.set(row,plan)
+    else unmatched++
+  }
+  function period(from:number, until:number) {
+    const evidence = (prs?.records ?? []).filter(r=>r.at >= from && r.at < until).map(r=>{
+      const p = linked.get(r.row)
+      const base = {prRow:r.row, planRow:p?.row ?? null}
+      const absent = { ...base, hours:null, revised:null }
+      if (prs?.conflicts.has(r.row)) return {...absent, reason:"Conflicting merge dates"}
+      if (!p) return {...absent, reason:plans ? "No matching plan" : "No plan export"}
+      if (p.conflict) return {...absent, reason:"Conflicting plan rows"}
+      if (!Number.isFinite(p.approved)) return {...absent, reason:"Missing or invalid approval"}
+      if (p.approved > r.at) return {...absent, reason:"Approval after merge"}
+      const hours = (r.at-p.approved)/3600000
+      if (!p.revisions) return {...absent, hours, reason:"Missing revision history"}
+      if (p.revisions.some(t=>!Number.isFinite(t)))
+        return {...absent, hours, reason:"Invalid revision timestamp"}
+      return {...base,hours,revised:p.revisions.some(t=>t > p.approved && t <= r.at),reason:null}
+    })
+    const hours = evidence.flatMap(e=>e.hours ?? []).sort((a,b)=>a-b)
+    const known = evidence.filter(e=>e.revised !== null)
+    const revised = known.filter(e=>e.revised).length
+    const n = hours.length
+    const reasons:Record<string,number> = {}
+    for (const e of evidence) if (e.reason) reasons[e.reason] = (reasons[e.reason] ?? 0)+1
+    return {merged:prs ? evidence.length : null, approvals:n, histories:known.length,
+      medianHours:n ? Number(((hours[Math.floor((n-1)/2)]+hours[Math.floor(n/2)])/2).toFixed(2)) : null,
+      revised:known.length ? revised : null,
+      revisedPercent:known.length ? Number((100*revised/known.length).toFixed(2)) : null,
+      reasons,evidence}
+  }
+  const previous = period(start-(end-start),start), current = period(start,end)
+  const guidance:string[] = []
+  if (!prs) guidance.push("Supply --prs merged.json to establish the merged PR sample.")
+  else if (!current.merged) guidance.push("Check merge dates against --as-of and --days and inspect skipped PR rows.")
+  if (!plans) guidance.push("Add --plans plans.json with PR numbers and explicit approvedAt timestamps.")
+  else {
+    if (unmatched || plans.invalidId) guidance.push("Check numeric PR numbers and use exports from the same repository.")
+    if (current.merged !== null && current.approvals < current.merged) guidance.push("Check missing, conflicting or late approvals against the original records.")
+    if (current.histories < current.approvals) guidance.push("Supply complete specRevisions arrays only where revision history is known.")
+    if (current.revised) guidance.push("Review changed specifications for unclear acceptance criteria and intentional scope changes.")
+  }
+  return {supplied:!!plans, invalidId:plans?.invalidId ?? null, duplicates:plans?.duplicates ?? null,
+    unmatched:plans && prs ? unmatched : null, previous,current,guidance,
+    hoursDelta:current.approvals >= 5 && previous.approvals >= 5 ?
+      Number((current.medianHours! - previous.medianHours!).toFixed(2)) : null,
+    revisedDelta:current.histories >= 5 && previous.histories >= 5 ?
+      Number((current.revisedPercent! - previous.revisedPercent!).toFixed(2)) : null}
 }

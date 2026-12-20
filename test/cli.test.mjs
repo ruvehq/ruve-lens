@@ -115,5 +115,68 @@ test("delivery snapshots are optional, bounded to UTC periods, deduplicated and 
   assert.doesNotMatch(html,/PRIVATE_SENTINEL/)
   writeFileSync(prs,"PRIVATE_SENTINEL")
   assert.throws(()=>json(...flags),/regular JSON array/)
-  assert.throws(()=>run("demo",...flags),/analyze only/)
+  assert.throws(()=>run("demo",...flags),/analyze or doctor/)
+})
+
+test("explicit plan links preserve missing histories, UTC ordering and privacy across outputs",t=>{
+  const {dir,run} = fixture(t)
+  const prs = join(dir,"merged.json"), plans = join(dir,"plans.json")
+  const createdAt = "2026-04-20T01:00:00Z", mergedAt = "2026-04-20T05:00:00Z"
+  const approvedAt = "2026-04-20T00:00:00Z", after = "2026-04-21T00:00:00Z"
+  const ids = [9912345,2,3,4,5,6,7,8,9]
+  const rows = ids.map(number=>({number,createdAt,mergedAt}))
+  writeFileSync(prs,JSON.stringify([...rows,rows[0],{...rows[8],mergedAt:after}]))
+  const records = [
+    {number:2,approvedAt:mergedAt,specRevisions:[]},
+    {number:ids[0],approvedAt,specRevisions:[after,mergedAt,approvedAt,mergedAt],body:"PRIVATE_SENTINEL"},
+    {number:ids[0],approvedAt,specRevisions:[approvedAt,mergedAt,after]},
+    {number:3,approvedAt},{number:4,approvedAt:after},
+    {number:5,approvedAt,specRevisions:["2026-02-30T00:00:00Z"]},
+    {number:6,approvedAt},{number:6,approvedAt:createdAt},
+    {number:7,approvedAt:"bad"},{number:"8",approvedAt},{number:10,approvedAt},
+    {number:9,approvedAt}]
+  writeFileSync(plans,JSON.stringify(records))
+  const flags = ["--as-of","2026-04-30","--plans",plans,"--prs",prs]
+  const raw = run(...flags,"--format","json")
+  const p = JSON.parse(raw).planning
+  assert.equal(p.duplicates,2)
+  assert.equal(p.unmatched,1)
+  assert.equal(p.invalidId,1)
+  assert.equal(p.current.merged,9)
+  assert.equal(p.current.approvals,4)
+  assert.equal(p.current.histories,2)
+  assert.equal(p.current.revisedPercent,50)
+  assert.equal(p.current.medianHours,5)
+  assert.equal(p.current.evidence[0].planRow,2)
+  assert.equal(p.current.evidence[1].hours,0)
+  assert.equal(p.current.reasons["Conflicting merge dates"],1)
+  assert.equal(p.current.reasons["Conflicting plan rows"],1)
+  assert.equal(p.current.reasons["No matching plan"],1)
+  assert.equal(p.hoursDelta,null)
+  assert.equal(p.previous.revisedPercent,null)
+  const doctor = run("doctor",...flags)
+  assert.equal(JSON.parse(doctor).planning.current.approvals,4)
+  assert.doesNotMatch(doctor,/prRow/)
+  const out = join(dir,"plans.html")
+  const summary = run(...flags,"--output",out,"--no-open")
+  const html = readFileSync(out,"utf8")
+  for (const output of [raw,doctor,summary,html]) {
+    assert.doesNotMatch(output,/PRIVATE_SENTINEL|9912345/)
+    assert.match(output,/Approval after merge/)
+  }
+  writeFileSync(plans,JSON.stringify(records.reverse()))
+  assert.deepEqual(JSON.parse(run(...flags,"--format","json")).planning.current.reasons,p.current.reasons)
+})
+
+test("plan demo compares independent denominators and doctor explains missing sources",t=>{
+  const {run} = fixture(t)
+  const p = JSON.parse(run("demo","--format","json")).planning
+  assert.equal(p.current.approvals,9)
+  assert.equal(p.current.histories,8)
+  assert.equal(p.hoursDelta,-10)
+  assert.equal(p.revisedDelta,-25)
+  const empty = JSON.parse(run("doctor")).planning
+  assert.equal(empty.current.medianHours,null)
+  assert.equal(empty.current.revised,null)
+  assert.match(empty.guidance.join(" "),/--prs.*--plans/)
 })

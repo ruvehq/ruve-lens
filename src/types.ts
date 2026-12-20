@@ -1,6 +1,6 @@
 export const agents = ["claude-code", "copilot-cli"] as const
 export type Agent = typeof agents[number]
-export const framework = "0.2.0"
+export const framework = "0.3.0"
 export const day = 86_400_000
 
 export type Kind = "request" | "message" | "plan" | "edit" | "read" | "check" | "review" | "commit" | "tool" | "compaction"
