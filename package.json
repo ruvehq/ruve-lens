@@ -1,0 +1,19 @@
+{
+  "name": "ruve-lens",
+  "version": "0.1.0-alpha.1",
+  "description": "Private, deterministic practice reports from local coding agent logs",
+  "type": "module",
+  "license": "Apache-2.0",
+  "engines": { "node": ">=22" },
+  "bin": { "ruve-lens": "./dist/cli.js" },
+  "files": ["dist", "docs"],
+  "scripts": {
+    "build": "tsc",
+    "test": "npm run build && node --test test/*.test.mjs",
+    "prepack": "npm run build"
+  },
+  "devDependencies": {
+    "@types/node": "22.15.30",
+    "typescript": "5.8.3"
+  }
+}

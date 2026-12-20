@@ -1,0 +1,84 @@
+import { test } from "node:test"
+import assert from "node:assert/strict"
+import { execFileSync } from "node:child_process"
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from "node:fs"
+import { join, resolve } from "node:path"
+import { tmpdir } from "node:os"
+
+const cli = resolve("dist/cli.js")
+function fixture(t) {
+  const dir = mkdtempSync(join(tmpdir(),"ruve-test-"))
+  t.after(()=>rmSync(dir,{recursive:true,force:true}))
+  const project = join(dir,"project")
+  const claude = join(dir,"claude","projects","project")
+  const copilot = join(dir,"copilot","session-state","example")
+  for (const path of [join(project,".git"),claude,copilot]) mkdirSync(path,{recursive:true})
+  function run(...args) {
+    return execFileSync(process.execPath,[cli,...args],{cwd:project,encoding:"utf8",stdio:"pipe",
+      env:{...process.env,CLAUDE_CONFIG_DIR:join(dir,"claude"),COPILOT_HOME:join(dir,"copilot")}})
+  }
+  function save(path,rows) {
+    writeFileSync(path,rows.map((row,i)=>JSON.stringify({timestamp:"2026-04-20T12:0"+i+":00Z",...row})).join("\n"))
+  }
+  return {dir,project,claude,copilot,run,save}
+}
+
+test("real file discovery, isolation, deduplication, evidence lookup, privacy and repeatable output", t=>{
+  const {dir,project,claude,copilot,run,save} = fixture(t)
+  const secret = "DO_NOT_REPORT_THIS_VALUE"
+  writeFileSync(join(project,"CLAUDE.md"),secret)
+  writeFileSync(join(project,"package.json"),JSON.stringify({scripts:{test:secret}}))
+  const records = [
+    {type:"user",message:{content:secret}},
+    {type:"assistant",message:{content:[{type:"tool_use",id:"edit",name:"Edit",input:{file_path:secret}}]}},
+    {type:"user",message:{content:[{type:"tool_result",tool_use_id:"edit",content:secret}]}},
+    {type:"assistant",message:{content:[{type:"tool_use",id:"check",name:"Bash",input:{command:"npm test "+secret}}]}},
+    {type:"user",message:{content:[{type:"tool_result",tool_use_id:"check",content:secret}]}}
+  ].map(r=>({...r,cwd:project,sessionId:secret}))
+  const log = join(claude,"a.jsonl")
+  save(log,records)
+  save(join(claude,"b.jsonl"),records)
+  save(join(claude,"other.jsonl"),records.map(r=>({...r,cwd:project+"-other",sessionId:"other"})))
+  save(join(copilot,"events.jsonl"),[
+    {type:"session.start",data:{sessionId:"copilot",context:{cwd:project}}},
+    {type:"user.message",data:{content:secret}},
+    {type:"tool.execution_start",data:{toolName:"edit",toolCallId:"a",arguments:{path:secret}}},
+    {type:"tool.execution_complete",data:{toolCallId:"a",success:true}},
+    {type:"session.shutdown",data:{modelMetrics:{example:{usage:{inputTokens:100,outputTokens:60}}}}}
+  ])
+  const json = ["--as-of","2026-04-30","--format","json"]
+  const raw = run(...json)
+  const a = JSON.parse(raw)
+  assert.equal(a.coverage.current,2)
+  assert.equal(a.coverage.duplicates,1)
+  assert.equal(a.artifacts.testSetup,true)
+  assert.deepEqual(a.artifacts.instructions,["CLAUDE.md"])
+  assert.equal(a.indicators[0].current.rate,50)
+  assert.equal(a.resources.byAgent[1].input.total,100)
+  assert.equal(raw,run(...json))
+  const ref = a.indicators[0].evidence.find(r=>r.hit).events[0]
+  assert.equal(JSON.parse(run("evidence",ref.session)),log)
+  const path = join(dir,"report.html")
+  run("--as-of","2026-04-30","--output",path,"--no-open")
+  for (const text of [raw,readFileSync(path,"utf8")]) {
+    assert.ok(!text.includes(secret))
+    assert.ok(!text.includes(dir))
+    assert.ok(!text.includes("npm test "))
+  }
+  assert.throws(()=>run("--output",path,"--no-open"),/EEXIST/)
+  assert.equal(JSON.parse(run(...json,"--agent","copilot-cli")).coverage.current,1)
+  assert.equal(JSON.parse(run(...json,"--source",log)).coverage.current,1)
+  assert.match(run("explain","verification"),/Derived/)
+})
+
+test("empty and malformed inputs do not create findings",t=>{
+  const {project,claude,run} = fixture(t)
+  assert.match(run("doctor"),/No matching sessions/)
+  const log = join(claude,"partial.jsonl")
+  writeFileSync(log,JSON.stringify({type:"user",cwd:project,timestamp:"2026-04-10T00:00:00Z",message:{content:"hi"}})+"\n{")
+  const result = JSON.parse(run("--format","json","--as-of","2026-04-30"))
+  assert.equal(result.coverage.excludedPartial,1)
+  assert.ok(result.indicators.every(i=>i.status==="unavailable"))
+  assert.throws(()=>run("--agent","unknown"))
+  assert.throws(()=>run("--days","0","--format","json"))
+})

@@ -1,0 +1,97 @@
+import type { Assessment } from "./assessment.js"
+import { style } from "./style.js"
+
+type Indicator = Assessment["indicators"][number]
+const labels = { "claude-code": "Claude Code", "copilot-cli": "Copilot CLI" }
+function escape(text: string) {
+  return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;")
+}
+function pct(n: number | null) { return n === null ? "—" : n + "%" }
+function fmt(n: number | null) { return n === null ? "—" : n.toString().replace(/\B(?=(\d{3})+(?!\d))/g,",") }
+function when(s: string) {
+  const [year, month, day] = s.split("-")
+  return ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][+month-1] + " " + Number(day) + ", " + year
+}
+function delta(i: Indicator) {
+  return i.delta === null ? "—" : (i.delta > 0 ? "+" : "") + i.delta + " pp"
+}
+function indicator(i: Indicator) {
+  const c = i.current
+  const events = i.evidence.map(m => {
+    const first = m.events[0]
+    return `<tr><td>${first.at.slice(0,10)}</td><td>${labels[first.agent]}</td>
+      <td><code>${first.session}</code></td><td>${m.hit ? "Matched" : "No match"}</td><td>${m.events.map(e =>
+        e.kind + " L" + e.line + (e.resultLine ? "–" + e.resultLine : "")).join(" → ")}</td></tr>`
+  }).join("")
+  return `<details class="rule ${i.status}" id="${i.id}"><summary>
+    <span class="name"><i></i>${i.title}</span><span class="tag">${i.classification}</span>
+    <span class="bar"><b style="width:${c.rate ?? 0}%"></b></span>
+    <strong>${pct(c.rate)}</strong><span class="fraction">${c.hits} / ${c.total}</span>
+    <span class="change ${i.trend}">${delta(i)}</span></summary>
+    <div class="inside"><small>${i.group} · ${i.classification} · ${i.status} · ${i.id}</small>
+    <h3>${i.summary}</h3><p>The rule covers ${i.eligible}. ${i.condition} ${i.limitation}</p>
+    ${c.total ? `<p class="tip"><b>Try next</b> &nbsp; ${i.action}</p>` : ""}
+    ${events ? `<details class="evidence"><summary>Inspect evidence · ${c.total} sessions</summary>
+    <p>Use <code>ruve-lens evidence &lt;session-id&gt;</code> in this project to locate the original log. A missing match shows the event that made the session eligible.</p>
+    <div class="scroll"><table><thead><tr><th>UTC date</th><th>Agent</th><th>Session ID</th><th>Rule</th><th>Log lines</th></tr></thead><tbody>${events}</tbody></table></div></details>` : ""}
+    </div></details>`
+}
+
+export function html(a: Assessment, demo = false): string {
+  const {window:w, coverage:c, artifacts:config} = a
+  const agentRows = a.resources.byAgent
+  const byId = (id: string) => a.indicators.find(i => i.id === id)!
+  const first = a.priorities.length ? byId(a.priorities[0]) : undefined
+  const gains = a.indicators.filter(i => i.trend === "improving").length
+  const issues = c.unrecognized + c.unreadable
+  const setup = [
+    ["Project instructions",config.instructions.map(escape).join(", ")],["Skills folder",config.skills],
+    ["Test configuration",config.testSetup], ["CI configuration",config.ci], ["Git HEAD log",config.gitHistory]
+  ]
+  return `<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ruve Lens · ${escape(a.project)}</title><style>${style}</style></head>
+<body id="overview"><header><div class="wrap top"><a class="brand" href="#overview"><span class="lens"></span>Ruve Lens</a>
+<nav><a href="#practices">Practices</a><a href="#actions">Next steps</a><a href="#progress">Progress</a><a href="#resources">Resources</a></nav>
+<span class="private"><i></i> Offline report</span></div></header>
+<main class="wrap">
+<div class="title"><div><small>${demo ? "Sample report &nbsp; / &nbsp; " : ""}${escape(a.project)}</small><h1>Practice overview</h1></div>
+<div class="dates">${when(w.from)} &nbsp;–&nbsp; ${when(w.through)}</div></div>
+<div class="meta"><b>${c.current} sessions</b>${agentRows.map(x => `<span>${labels[x.agent]} &nbsp;${x.sessions}</span>`).join("")}
+<span>${gains} improving practices</span></div>
+${issues || c.excludedPartial ? `<p class="tip">${c.excludedPartial} incomplete session(s) excluded from practice rates. ${issues} unreadable or unrecognized file(s) during discovery.</p>` : ""}
+<div class="cards"><article class="focus"><small>${first ? "Suggested focus" : "Report coverage"}</small>
+<h2>${first?.title ?? (c.current ? "Keep collecting evidence" : "No matching sessions")}</h2>
+<p>${first ? first.summary + " " + first.action : c.current ? "No priority crossed the reporting threshold. Explore the individual observations and sample sizes below." : "Run ruve-lens doctor in the project or supply a session directory with --source."}</p>
+<a href="${first ? "#" + first.id : "#resources"}">${first ? "Inspect practice" : "View coverage"} &nbsp;→</a></article>
+<article class="strengths"><small>What’s working</small>
+${a.strengths.map(byId).map(i=>`<a class="good" href="#${i.id}"><b>✓</b><span>${i.id === "retries" ? "No repeated failures" : i.title}</span><strong>${i.good}/${i.current.total}</strong></a>`).join("") ||
+"<p>Strengths appear when a practice meets its target in at least 80% of five or more eligible sessions.</p>"}</article></div>
+<section id="practices"><h2>Engineering practices</h2><p>Expand any row to see the rule, its limitations and the underlying events.</p>
+<div class="panel"><div class="columns"><span>Indicator</span><span>Evidence</span><span>Match rate</span><span></span><span>Sessions</span><span>Change</span></div>
+${a.indicators.map(indicator).join("")}</div>
+<details class="method"><summary>How the rules work · v${a.framework}</summary>
+<p>Counts show matching sessions over eligible sessions. No eligible evidence gives a dash. A strength requires at least 80% favorable results across five or more sessions. Fewer repeated failures are favorable. Other directional measures favor a higher rate. Opportunities fall below 80% and are ordered by number of unfavorable sessions. Ties use the table order. These thresholds are coaching conventions.</p>
+<p>Observed means an explicit recorded event. Derived combines recorded events. Inferred means a fixed heuristic. Inferences and compactions are descriptive and never drive priorities. Missing matches can reflect missing telemetry. The report uses local rules and fixed text only.</p></details></section>
+<section id="actions"><h2>Next steps</h2><p>Try one change, then compare the same practice in your next report.</p>
+<div class="tasks">${a.priorities.map(byId).map((i,n)=>`<article><small>0${n+1} &nbsp; / &nbsp; ${i.group}</small><h3><a href="#${i.id}">${i.title} ↗</a></h3><p>${i.action}</p></article>`).join("") || "No prioritized changes for this period."}</div></section>
+<section id="progress"><h2>Progress over time</h2><p>Compared with the preceding ${w.days} days starting ${when(w.previousFrom)}. Change is in percentage points (pp), with at least five eligible sessions in each period.</p>
+<div class="panel scroll"><table><thead><tr><th>Practice</th><th>Previous</th><th>Current</th><th>Weekly matches</th><th>Trend</th></tr></thead><tbody>
+${a.indicators.map(i=>`<tr><td>${i.title}</td><td>${pct(i.previous.rate)} <span>(${i.previous.hits}/${i.previous.total})</span></td>
+<td>${pct(i.current.rate)}</td><td><div class="weeks">${i.weekly.map(b=>`<span title="${b.from} – ${b.through} · ${b.hits}/${b.total}" style="--rate:${b.rate ?? 0}%">${pct(b.rate)}</span>`).join("")}</div></td><td class="${i.trend}">${i.trend}</td></tr>`).join("")}
+</tbody></table></div></section>
+<section id="resources"><h2>Resources &amp; coverage</h2>
+<p>Token totals include only recorded values. Parentheses show sessions reporting that field. Active time sums gaps of up to five minutes between recorded actions.</p>
+<div class="panel scroll"><table><thead><tr><th>Agent</th><th>Sessions</th><th>Input</th><th>Output</th><th>Cache read</th><th>Cache write</th><th>Median active</th></tr></thead><tbody>
+${agentRows.map(x=>`<tr><td>${labels[x.agent]}</td><td>${x.sessions}</td>${[x.input,x.output,x.cacheRead,x.cacheWrite].map(u=>`<td>${fmt(u.total)} <span>(${u.reporting})</span></td>`).join("")}<td>${Math.round(x.medianActiveSeconds!/60)} min</td></tr>`).join("")}
+</tbody></table></div>
+<details class="method"><summary>Session durations and recorded tokens</summary><div class="scroll"><table><thead><tr><th>Session</th><th>Agent</th><th>Elapsed</th><th>Active estimate</th><th>Input</th><th>Output</th></tr></thead><tbody>
+${a.resources.sessions.map(x=>`<tr><td><code>${x.id}</code></td><td>${labels[x.agent]}</td><td>${x.elapsedSeconds}s</td><td>${x.activeSeconds}s</td><td>${fmt(x.tokens.input ?? null)}</td><td>${fmt(x.tokens.output ?? null)}</td></tr>`).join("")}</tbody></table></div></details>
+<h3>Project setup</h3><p>Current snapshot only. File presence cannot establish usage.</p>
+<div class="panel setup">${setup.map(([name,v])=>`<div><b>${name}</b><span>${typeof v === "string" && v || (v ? "Detected" : "Not detected")}</span></div>`).join("")}</div>
+<p>Sources detected &nbsp; ${c.stores.map(x=>labels[x]).join(" · ") || "None"} &nbsp; / &nbsp; ${c.matched} matching sessions across all dates &nbsp; / &nbsp; ${c.duplicates} duplicate logs skipped</p></section>
+<footer>Ruve Lens &nbsp; / &nbsp; Framework ${a.framework} &nbsp; / &nbsp; UTC dates &nbsp; / &nbsp; ${demo ? "Synthetic example data" : "Local analysis"}</footer>
+</main></body></html>`
+}

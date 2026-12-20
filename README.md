@@ -1,0 +1,51 @@
+# Ruve Lens
+
+A private retrospective for engineers who use Claude Code or GitHub Copilot CLI. Run it from a project to see which practices appear in your local sessions, what changed over time and what to try next.
+
+**Ruve Lens is deterministic and contains no AI.** The open-source product uses no models, AI SDKs, embeddings, inference services, optional providers or generated advice. It reads existing records as data. Every explanation uses a versioned predicate, counts and fixed text you can inspect. No account, telemetry, background process or runtime package dependency is required.
+
+## Run the alpha
+
+Use Node.js 22 or newer. From this checkout, install the development tools and build once.
+
+```sh
+npm ci --ignore-scripts
+npm run build
+node dist/cli.js demo
+```
+
+The demo uses synthetic logs. To analyze a project, run the built CLI from that project's directory.
+
+```sh
+node /path/to/ruve-lens/dist/cli.js analyze
+```
+
+For local installation, run `npm pack` in this checkout and install the resulting archive with `npm install -g ./ruve-lens-0.1.0-alpha.1.tgz`. The installed command is `ruve-lens`. The alpha is unpublished. Building from source can require access to npm. The installed analyzer works offline.
+
+| Command | Purpose |
+| --- | --- |
+| `ruve-lens` | Open a self-contained HTML report for the last 30 UTC days |
+| `ruve-lens --no-open --output review.html` | Save a private report to a new file |
+| `ruve-lens --as-of 2026-04-30 --days 14 --format json` | Print a reproducible assessment for the 14 days ending April 30 |
+| `ruve-lens --agent copilot-cli` | Filter to Copilot CLI. Use `claude-code` for Claude Code |
+| `ruve-lens --source ./logs` | Read a JSONL file or a directory up to two levels deep, still scoped to this project |
+| `ruve-lens doctor` | Check log discovery, coverage and project metadata |
+| `ruve-lens explain` | List indicators |
+| `ruve-lens explain verification` | Read a rule, its limitation and its recommendation |
+| `ruve-lens evidence <session-id>` | Print the quoted original log path locally. Reuse the original source option if applicable |
+
+Reports default to a new private directory under the OS user data folder in `ruve-lens/reports`. The CLI prints the path. Delete the directory to remove a report. There is no session database.
+
+## Interpretation
+
+Suppose a successful edit is followed by a test command in 8 of 12 eligible sessions. The verification rule reports the observed rate, shows event references and suggests a post-edit check. A test outside the recorded session is invisible. The rule cannot determine why evidence is missing.
+
+[Framework 0.1](docs/framework.md) specifies all indicators, evidence types, thresholds, source limitations and privacy boundaries. No combined score, peer comparison, employee ranking or claim of productivity saved is produced.
+
+## Contribute
+
+Run `npm test` to compile and run the suite. Add reviewed rules in `src/rules.ts`, update the framework version for semantic changes and include positive, negative, incomplete and missing-data tests. Keep examples synthetic. Never commit real logs or personal reports.
+
+The deterministic-only requirement applies to every contribution, including features disabled by default. CI checks the dependency and import boundaries, report content and repeatability. Reviewers must also inspect new code and data files. Static checks alone cannot establish the properties of arbitrary future code.
+
+Apache License 2.0. See [LICENSE](LICENSE).
