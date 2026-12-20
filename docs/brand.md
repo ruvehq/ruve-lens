@@ -1,11 +1,16 @@
 # Ruve report theme
 
-The shared source for product teams is **ruvehq/ruve-assets**. At implementation time its GitHub repository was empty. Until its first pinned export is available, Lens uses one provisional generated input, `src/theme-generated.ts`. It is a consumer snapshot, never an upstream palette. Replace it with the shared export when available and record the exact revision and sync command here. No shared release or cross-repository drift check is claimed.
+Lens pins [ruvehq/ruve-assets 1.0.0](https://github.com/ruvehq/ruve-assets/tree/6f76a83c6483e99f8c31accd32a1b35a72b6428a/tokens). The five files in `vendor/ruve` are byte-for-byte copies of the release. Its six brand primitives, typography and ribbon were checked against the website at revision `ec77023c4dbacbc5e3e42f0a6333930310ece093`. The ribbon SVG has Git blob ID `29f1efac350a7687483683def4939356bd22c2ec`.
 
-The six approved primitives were verified against `ruvehq/getruve-com` at `ec77023c4dbacbc5e3e42f0a6333930310ece093`, `src/style.css` blob `49e1f5bb78d8db1ddb906098cc3cee027cd777f5`. Display, body and data use Space Grotesk Variable, Inter Variable and IBM Plex Mono respectively with local fallbacks. Font binaries are not embedded. The site-specific face treatments are omitted.
+## Updating the pin
 
-The inline ribbon in `src/brand.ts` comes from the same site's `public/mark.svg`, blob `29f1efac350a7687483683def4939356bd22c2ec`. Geometry, gradient stops and clipping are unchanged. HTML supplies the SVG namespace. The header sizes it to 40 px and hides the decorative mark from assistive technology next to the visible product name. Only local fragment references are allowed. Keep official artwork separate from theme variables.
+1. Review an immutable upstream revision, including the verifier, lock hashes, CSS and SVG. Replace the entire vendor directory from that revision's tokens directory. Update the pinned link above and check the upstream agent instructions.
+2. Run `python3 vendor/ruve/check.py` with Python 3.9 or newer. Run `npm run brand:sync` to regenerate `src/theme-generated.ts`. Review and commit the generated diff alongside the vendor files.
+3. Run `npm test`. Every build checks the three input hashes against release.lock and compares the embedded copy byte for byte. CI also runs the upstream CSS and contrast verifier. The lock detects accidental drift. Review establishes trust in the source.
+4. Use `node dist/cli.js demo --no-open` to inspect narrow and wide layouts offline in both color schemes. Compare `node dist/cli.js demo --format json` with the previous build for presentation-only changes.
 
-`src/style.ts` consumes the generated custom properties directly. Keep report-specific surface, action, chart and status roles there. Cream and charcoal define the reading surfaces. Terracotta is a decorative accent. Small interactive text uses a darker action color in light mode and peach in dark mode. Positive, opportunity, declining and unavailable observations retain separate green, amber, warning and neutral treatments with visible values or labels.
+## Offline rendering
 
-Run `npm test` for token contrast checks (4.5 to 1 for ordinary text and 3 to 1 for chart marks and focus), report repeatability and offline policy. Build a fresh report with `node dist/cli.js demo --no-open`. Test the embedded HTML without network access in light and dark schemes. Compare `node dist/cli.js demo --format json` against the pre-theme build. Avoid external styles, font requests and runtime asset lookups.
+The report inlines the shared CSS before Lens styles. The SVG keeps its geometry and gradients. HTML supplies its namespace, and the decorative mark is hidden from assistive technology beside the product name. Only document-local paint references are permitted. Fonts use shared family stacks with local fallbacks. No binaries or runtime downloads are required.
+
+Use shared semantic roles for light surfaces, text, status and focus. Lens supplies dark surfaces and high-contrast status variants, chart shades and a darker light-mode action color. Use visible labels or values with color. Test ordinary text at 4.5 to 1 and focus and chart marks at 3 to 1.

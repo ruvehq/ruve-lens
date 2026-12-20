@@ -1,4 +1,4 @@
-import { mark } from "./brand.js"
+import { mark } from "./theme-generated.js"
 import type { Assessment } from "./assessment.js"
 import { style } from "./style.js"
 

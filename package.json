@@ -8,7 +8,9 @@
   "bin": { "ruve-lens": "./dist/cli.js" },
   "files": ["dist", "docs"],
   "scripts": {
-    "build": "tsc",
+    "brand:sync": "node scripts/brand.mjs --write",
+    "brand:check": "node scripts/brand.mjs",
+    "build": "npm run brand:check && tsc",
     "test": "npm run build && node --test test/*.test.mjs",
     "prepack": "npm run build"
   },

@@ -1,7 +1,7 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { style } from "../dist/style.js"
-import { mark } from "../dist/brand.js"
+import { mark } from "../dist/theme-generated.js"
 import { html } from "../dist/report.js"
 import { demo } from "../dist/demo.js"
 import { assess } from "../dist/assessment.js"
@@ -29,12 +29,13 @@ for (const scheme of ["light","dark"]) {
       assert.ok(ratio>=minimum,fg+" on "+bg+" = "+ratio)
     }
     for (const surface of ["paper","bg","cool"]) {
-      for (const role of ["ink","gray","action","teal","warn"]) check(role,surface)
+      check("focus",surface,3)
+      for (const role of ["ink","gray","action","success","decline"]) check(role,surface)
     }
-    for (const role of ["teal","opportunity","neutral-bar"]) check(role,"cool",3)
-    for (const role of ["peach","white","cream"]) check(role,"charcoal")
-    check("orange","charcoal",3)
-    check("teal","mint")
+    for (const role of ["success","opportunity","neutral-bar"]) check(role,"cool",3)
+    for (const role of ["ruve-detail","ruve-surface","ruve-background"]) check(role,"ruve-text")
+    check("ruve-accent","ruve-text",3)
+    check("success","mint")
     check("ink","week")
   })
 }
