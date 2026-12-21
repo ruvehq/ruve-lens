@@ -36,9 +36,7 @@ section{margin-top:42px}summary{cursor:pointer}summary:focus-visible,a:focus-vis
 @media(max-width:900px){.cards,.tasks{grid-template-columns:1fr}.rule>summary,.columns{grid-template-columns:2.5fr 1fr .6fr .8fr .7fr}.bar,.columns span:nth-child(3){display:none}}
 @media(max-width:680px){.top{padding:14px 0;gap:12px}.title{margin:28px 0 4px}.meta{font-size:12px;gap:6px 10px}.meta span:before{margin-right:10px}.cards{margin-top:18px}.cards,.tasks{gap:12px}article{padding:21px}.focus p{max-width:100%}section{margin-top:32px}h2{font-size:23px}.rule>summary,.columns{padding:16px 12px;gap:7px;grid-template-columns:1fr 45px 50px}.name{gap:9px}.tag,.change,.columns span:nth-child(2),.columns span:last-child{display:none}.rule>summary{font-size:13px}.columns{font-size:9px;letter-spacing:0}.inside{padding:6px 16px 16px}.fraction{font-size:12px}.setup div{padding:10px 14px;flex-wrap:wrap}}
 
-.signal h2{margin:12px 0}.signal p{margin:6px 0 0}
-.movement,.chapter>summary{display:flex;align-items:center;gap:14px}
-.movement{flex-wrap:wrap}.movement strong{font:700 clamp(28px,3.5vw,42px)/1.2 var(--ruve-font-display);letter-spacing:-1px}
+.chapter>summary{display:flex;align-items:center;gap:14px}
 .explore{margin-top:26px;border-top:1px solid var(--line)}
 .chapter{border-bottom:1px solid var(--line)}
 .chapter>summary{padding:18px 4px;font-weight:650;list-style:none}
@@ -56,4 +54,36 @@ section{margin-top:42px}summary{cursor:pointer}summary:focus-visible,a:focus-vis
 .focus p{margin-bottom:12px}.explore{margin-top:16px}
 .chapter>summary{gap:6px;padding:13px 0;font-size:14px}.chapter>summary span{font-size:12px}
 }
+
+.picker{border:0;min-width:0;padding:0;margin:22px 0 0}
+.picker legend,.picker input{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+.picker label{display:inline-grid;place-items:center;min-height:44px;min-width:92px;padding:0 18px;background:var(--paper);border:1px solid var(--line);cursor:pointer;font-size:14px;font-weight:600}
+.picker label:first-of-type{border-radius:12px 0 0 12px}.picker label:last-of-type{border-radius:0 12px 12px 0}
+.picker input:checked+label{background:var(--ruve-primary);color:var(--ruve-on-primary);border-color:var(--ruve-primary)}
+.picker input:focus-visible+label,.scroll:focus-visible{outline:3px solid var(--focus);outline-offset:3px;position:relative}
+.picker label:hover{text-decoration:underline}
+.view{margin-top:14px;grid-template-columns:1.55fr 1fr}
+.picker input~.view{display:none}
+#pick-0:checked~#view-0,#pick-1:checked~#view-1,#pick-2:checked~#view-2{display:grid}
+.chart-title,.sample>div:first-child{display:flex;align-items:center;gap:10px}
+.chart-title{justify-content:space-between;flex-wrap:wrap}.chart-title b{font-size:16px}
+.sample{margin-top:18px;font-weight:600}.sample span{margin-left:auto;font-size:14px;color:var(--gray);font-weight:400}
+.sample strong{font-size:21px;text-align:right;min-width:3em}
+.strip{display:flex;height:23px;margin-top:4px;gap:3px}
+.strip i{flex:1;border-radius:3px;background:var(--cool)}
+.strip .filled{background:var(--action)}.past .filled{background:var(--neutral-bar)}
+.signal p{font-size:13px;margin:12px 0 0}
+.view .focus{display:flex;flex-direction:column;align-items:flex-start;justify-content:center}
+.view .focus p{font-size:18px;line-height:1.42;margin:12px 0 20px;font-weight:500}
+.view .focus a,.empty a{min-height:44px;display:inline-flex;align-items:center}
+.empty{margin-top:24px}.empty a{color:var(--action);font-weight:600}
+@media(max-width:900px){.view{grid-template-columns:1fr}}
+@media(max-width:680px){
+.picker{margin-top:16px}.picker label{width:33.33%;min-width:0;padding:0 4px}
+.chart-title h2{margin:0;font-size:18px}.chart-title b{font-size:14px}
+.sample{margin-top:10px;font-size:14px}.sample strong{font-size:18px}
+.strip{height:19px;gap:2px}.signal p{font-size:12px;margin-top:9px}
+.view .focus p{font-size:16px;margin:6px 0 12px}.view .focus a{width:100%;justify-content:center}
+}
+@media(forced-colors:active){.strip .filled{border:6px solid CanvasText}.picker input:checked+label{border:3px solid Highlight}}
 `

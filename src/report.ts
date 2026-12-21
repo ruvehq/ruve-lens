@@ -1,3 +1,4 @@
+import { snapshot, comparable } from "./snapshot.js"
 import { mark } from "./theme-generated.js"
 import type { Assessment } from "./assessment.js"
 import { style } from "./style.js"
@@ -14,7 +15,7 @@ function when(s: string) {
   return ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][+month-1] + " " + Number(day) + ", " + year
 }
 function delta(i: Indicator) {
-  return i.delta === null ? "—" : (i.delta > 0 ? "+" : "") + i.delta + " pp"
+  return i.delta !== null && !comparable(i) ? "Mix changed" : i.delta === null ? "—" : (i.delta > 0 ? "+" : "") + i.delta + " pp"
 }
 function indicator(i: Indicator) {
   const c = i.current
@@ -28,14 +29,14 @@ function indicator(i: Indicator) {
     <span class="name"><i></i>${i.title}</span><span class="tag">${i.classification}</span>
     <span class="bar"><b style="width:${c.rate ?? 0}%"></b></span>
     <strong>${pct(c.rate)}</strong><span class="fraction">${c.hits} / ${c.total}</span>
-    <span class="change ${i.trend}">${delta(i)}</span></summary>
+    <span class="change ${comparable(i)?i.trend:""}">${delta(i)}</span></summary>
     <div class="inside" id="detail-${i.id}" tabindex="-1"><small>${i.stage} · ${i.group} · ${i.classification} · ${i.status} · ${i.id}</small>
     <h3>${i.summary}</h3><p>The rule covers ${i.eligible}. ${i.condition} ${i.limitation}</p>
     ${c.total ? `<p class="tip"><b>Try next</b> &nbsp; ${i.action}</p>` : ""}
     ${i.byAgent.map(x=>`<p><b>${labels[x.agent]}</b> · Previous ${pct(x.previous.rate)} (${x.previous.hits}/${x.previous.total}) → Current ${pct(x.current.rate)} (${x.current.hits}/${x.current.total}) · ${x.delta === null ? "Insufficient history" : x.delta + " pp"} · ${x.current.partial} of ${x.current.sessions} current sessions incomplete</p>`).join("")}
     ${events ? `<details class="evidence"><summary>Inspect evidence · ${c.total} current${i.baselineEvidence ? " · "+i.previous.total+" baseline" : ""}</summary>
     <p>Use <code>ruve-lens evidence &lt;session-id&gt;</code> in this project to locate the original log. A missing match shows the event that made the session eligible.</p>
-    <div class="scroll"><table><thead><tr><th>UTC date</th><th>Agent</th><th>Session ID</th><th>Rule</th><th>Log lines</th></tr></thead><tbody>${events}</tbody></table></div></details>` : ""}
+    <div class="scroll" tabindex="0" id="records-${i.id}" aria-label="${i.title} evidence"><table><thead><tr><th>UTC date</th><th>Agent</th><th>Session ID</th><th>Rule</th><th>Log lines</th></tr></thead><tbody>${events}</tbody></table></div></details>` : ""}
     </div></details>`
 }
 
@@ -44,19 +45,8 @@ export function html(a: Assessment, demo = false, historyHint?:string): string {
   const comparison = a.comparison
   const agentRows = a.resources.byAgent
   const byId = (id: string) => a.indicators.find(i => i.id === id)!
-  const first = a.priorities.length ? byId(a.priorities[0]) : undefined
-  const comparable = a.indicators.filter(i=>i.direction !== "context" && i.delta !== null)
-  // Stable sort keeps registry order on ties. Never mix descriptive and directional signals.
-  const lead = comparable.sort((x,y)=>Math.abs(y.delta!) - Math.abs(x.delta!))[0]
   const complete = c.current - c.excludedPartial
-  const enough = a.indicators.some(i=>i.direction !== "context" && i.current.total >= 5)
-  const fallback = !c.current ? "No sessions in this period" : !complete ? "Only incomplete sessions" :
-    !enough ? "Too little evidence" : "No comparable history"
-  const next = !c.current ? historyHint ?? "Run ruve-lens doctor to check the project, source and date range." :
-    !complete ? "Check for missing tool results and export complete logs." :
-    !enough ? "Collect five eligible sessions for a practice before choosing a priority." :
-    "No practice crossed the action threshold. Check coverage and compare again next period."
-  const gains = a.indicators.filter(i => i.trend === "improving").length
+  const gains = a.indicators.filter(i => comparable(i) && i.trend === "improving").length
   const issues = c.unrecognized + c.unreadable
   const setup = [
     ["Project instructions",config.instructions.map(escape).join(", ")],["Skills folder",config.skills],
@@ -73,24 +63,13 @@ export function html(a: Assessment, demo = false, historyHint?:string): string {
 <div class="title"><div><small>${demo ? "Sample report · " : ""}${escape(a.project)}</small><h1>Practice snapshot</h1></div>
 <div class="dates">${when(w.from)} – ${when(w.through)}</div></div>
 <div class="meta"><b>${c.current ? complete+" of "+c.current+" sessions complete" : "No matching sessions"}</b>${comparison ? `<span>Baseline · ${w.previousFrom} – ${comparison.through}</span>` : ""}${issues ? `<span>${issues} file issues</span>` : ""}</div>
-<div class="cards">
-<article class="signal"><small>What changed</small>
-${lead ? `<h2><a href="#detail-${lead.id}">${lead.title} →</a></h2>
-<div class="movement"><strong>${pct(lead.previous.rate)} → ${pct(lead.current.rate)}</strong>
-<b class="${lead.trend}">${delta(lead)}</b></div>
-<p>${lead.previous.hits}/${lead.previous.total} ${comparison ? "baseline" : "prior "+w.days+" days"} · ${lead.current.hits}/${lead.current.total} now</p>` :
-`<h2>${fallback}</h2><p>Change needs five eligible sessions in each of two ${w.days}-day periods.</p>`}
-</article>
-<article class="focus"><small>Next step</small><h2>${first?.title ?? (enough ? "Keep monitoring" : "Check coverage")}</h2>
-<p>${first ? first.action : escape(next)}</p>
-<a href="${first ? "#detail-"+first.id : "#resources"}">${first ? "See evidence · "+first.current.hits+"/"+first.current.total+" matched" : "View coverage"} →</a></article>
-</div>
+${snapshot(a,historyHint && escape(historyHint))}
 <div class="explore">
 <details class="chapter"><summary>Trends <span>Weekly changes</span></summary>
 <section id="progress"><h2>Progress over time</h2>${baselineReport(a,demo)}<p>${gains} improving practices. Compared with the ${w.days} days starting ${when(w.previousFrom)}. Change is in percentage points (pp), with at least five eligible sessions in each period.</p>
 <div class="panel scroll"><table><thead><tr><th>Practice</th><th>Previous</th><th>Current</th><th>Weekly matches</th><th>Trend</th></tr></thead><tbody>
 ${a.indicators.map(i=>`<tr><td>${i.title}</td><td>${pct(i.previous.rate)} <span>(${i.previous.hits}/${i.previous.total})</span></td>
-<td>${pct(i.current.rate)}</td><td><div class="weeks">${i.weekly.map(b=>`<span title="${b.from} – ${b.through} · ${b.hits}/${b.total}" style="--rate:${b.rate ?? 0}%">${pct(b.rate)}</span>`).join("")}</div></td><td class="${i.trend}">${i.trend}</td></tr>`).join("")}
+<td>${pct(i.current.rate)}</td><td><div class="weeks">${i.weekly.map(b=>`<span title="${b.from} – ${b.through} · ${b.hits}/${b.total}" style="--rate:${b.rate ?? 0}%">${pct(b.rate)}</span>`).join("")}</div></td><td class="${comparable(i)?i.trend:""}">${i.delta !== null && !comparable(i) ? "Agent mix changed" : i.trend}</td></tr>`).join("")}
 </tbody></table></div></section>
 </details>
 <details class="chapter"><summary>Evidence <span>All practices &amp; rules</span></summary>
@@ -99,7 +78,7 @@ ${a.indicators.map(i=>`<tr><td>${i.title}</td><td>${pct(i.previous.rate)} <span>
 ${a.indicators.map(indicator).join("")}</div>
 <details class="method"><summary>How the rules work · v${a.framework}</summary>
 <p>Counts show matching sessions over eligible sessions. No eligible evidence gives a dash. A strength requires at least 80% favorable results across five or more sessions. Fewer repeated failures are favorable. Other directional measures favor a higher rate. Opportunities fall below 80% and are ordered by number of unfavorable sessions. Ties use the table order. These thresholds are coaching conventions.</p>
-<p>Observed means an explicit recorded event. Derived combines recorded events. Inferred means a fixed heuristic. Inferences and compactions are descriptive and never drive priorities. Missing matches can reflect missing telemetry. The snapshot shows the largest absolute percentage-point change among comparable directional practices. Ties use table order. The next step uses the first priority. The report uses local rules and fixed text only.</p></details></section>
+<p>Observed means an explicit recorded event. Derived combines recorded events. Inferred means a fixed heuristic. Inferences and compactions are descriptive and never drive priorities. Missing matches can reflect missing telemetry. The first chart shows the largest absolute percentage-point change among directional practices with identical eligible agent proportions. Ties use table order. Other choices follow priority order, then change size, then table order. Each action follows the selected rule. Bars show the matching share, grouped by result, never time order. Up to 32 sessions each segment represents one eligible session. Larger samples use a continuous bar. Equal agent shares do not guarantee equal tasks. The report uses local rules and fixed text only.</p></details></section>
 </details>
 <details class="chapter"><summary>Strengths &amp; priorities <span>Practice goals</span></summary>
 <section id="actions"><h2>What’s working</h2>
