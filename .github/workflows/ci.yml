@@ -19,3 +19,5 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm test
       - run: npm pack --dry-run --ignore-scripts
+      - if: runner.os == 'Linux'
+        run: npm run test:install

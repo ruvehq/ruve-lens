@@ -1,0 +1,10 @@
+{
+  "description": "Local engineering tools from Ruve.",
+  "name": "ruvehq",
+  "owner": { "name": "Ruve" },
+  "plugins": [{
+    "name": "ruve-lens",
+    "source": "./plugins/ruve-lens",
+    "description": "Open a local coding practice report on explicit request."
+  }]
+}

@@ -1,21 +1,51 @@
 {
-  "name": "ruve-lens",
+  "name": "@ruvehq/ruve-lens",
   "version": "0.1.0-alpha.1",
   "description": "Private, deterministic practice reports from local coding agent logs",
   "type": "module",
   "license": "Apache-2.0",
-  "engines": { "node": ">=22" },
-  "bin": { "ruve-lens": "./dist/cli.js" },
-  "files": ["dist", "docs"],
+  "engines": {
+    "node": ">=22"
+  },
+  "bin": {
+    "ruve-lens": "dist/cli.js"
+  },
+  "files": [
+    "dist/adapters.js",
+    "dist/assessment.js",
+    "dist/cli.js",
+    "dist/delivery.js",
+    "dist/demo.js",
+    "dist/discovery.js",
+    "dist/open.js",
+    "dist/report.js",
+    "dist/rules.js",
+    "dist/snapshot.js",
+    "dist/style.js",
+    "dist/theme-generated.js",
+    "dist/types.js",
+    "docs/framework.md",
+    "docs/brand.md"
+  ],
   "scripts": {
     "brand:sync": "node scripts/brand.mjs --write",
     "brand:check": "node scripts/brand.mjs",
     "build": "npm run brand:check && tsc",
     "test": "npm run build && node --test test/*.test.mjs",
-    "prepack": "npm run build"
+    "prepack": "npm run build",
+    "test:install": "bash scripts/test-install.sh"
   },
   "devDependencies": {
     "@types/node": "22.15.30",
     "typescript": "5.8.3"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ruvehq/ruve-lens.git"
+  },
+  "homepage": "https://github.com/ruvehq/ruve-lens#readme",
+  "publishConfig": {
+    "access": "public",
+    "tag": "alpha"
   }
 }

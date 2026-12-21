@@ -12,7 +12,10 @@ test("zero runtime dependencies, models, network clients or dynamic loading", ()
   for (const key of ["dependencies","optionalDependencies","peerDependencies","bundledDependencies","bundleDependencies"])
     assert.deepEqual(Object.keys(pkg[key] ?? {}), [])
   assert.deepEqual(Object.keys(pkg.devDependencies).sort(), ["@types/node","typescript"])
-  assert.deepEqual(pkg.files, ["dist","docs"])
+  assert.deepEqual([...pkg.files].sort(), [
+    ...readdirSync("src").filter(name=>name.endsWith(".ts")).map(name=>"dist/"+name.slice(0,-3)+".js"),
+    "docs/framework.md","docs/brand.md"
+  ].sort())
   const allowed = new Set(["node:path","node:util","node:os","node:crypto","node:fs","node:readline"])
   for (const name of readdirSync("dist")) {
     assert.match(name, /^[\w-]+\.js$/)

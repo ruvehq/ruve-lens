@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { planSnapshot, snapshot } from "./delivery.js"
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs"
+import { readFileSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs"
 import { homedir } from "node:os"
 import { join, resolve } from "node:path"
 import { parseArgs } from "node:util"
@@ -16,6 +16,8 @@ const help = `Ruve Lens · deterministic local practice reports
   ruve-lens [analyze] [--days 30] [--as-of YYYY-MM-DD | --latest] [--baseline YYYY-MM-DD] [--agent claude-code|copilot-cli]
                       [--source <file-or-directory>] [--format html|json] [--output <new-file>] [--no-open]
                       [--prs merged.json] [--runs runs.json] [--plans plans.json]
+  ruve-lens --version Show installed version
+  ruve-lens --quiet   Request a local report without printing paths or findings
   ruve-lens demo      Run a synthetic example
   ruve-lens doctor    Preview source coverage and dates without writing a report
   ruve-lens explain [indicator]
@@ -37,9 +39,15 @@ async function main() {
     plans:{type:"string"}, prs:{type:"string"}, runs:{type:"string"},
     baseline:{type:"string"}, latest:{type:"boolean"}, days:{type:"string"}, "as-of":{type:"string"}, agent:{type:"string"}, source:{type:"string"},
     format:{type:"string", default:"html"}, output:{type:"string"}, "no-open":{type:"boolean"},
-    help:{type:"boolean", short:"h"}
+    quiet:{type:"boolean"}, version:{type:"boolean", short:"v"}, help:{type:"boolean", short:"h"}
   }})
   const [command = "analyze", id] = positionals
+  if (values.version) {
+    const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"))
+    return console.log(pkg.version)
+  }
+  if (values.quiet && (command !== "analyze" || values.format !== "html" || values["no-open"]))
+    throw new Error("Use --quiet only when opening an HTML report.")
   if (values.help) return console.log(help)
   if (!["analyze","doctor","evidence","explain","demo"].includes(command) ||
       positionals.length > (["explain","evidence"].includes(command) ? 2 : 1)) throw new Error(help)
@@ -99,6 +107,7 @@ async function main() {
   if (json && !values.output) return console.log(content)
   const path = values.output ? resolve(values.output) : join(reports(), "index.html")
   writeFileSync(path, content + "\n", { flag:"wx", mode:0o600 })
+  if (values.quiet) return openReport(path, true)
   console.log("Ruve Lens · " + result.coverage.current + " sessions · " + result.strengths.length +
     " strengths · " + result.priorities.length + " next steps\n" + path)
   if (result.comparison) console.log("Baseline "+result.window.previousFrom+" through "+result.comparison.through+
@@ -116,6 +125,7 @@ async function main() {
 }
 
 main().catch(error => {
-  console.error(error instanceof Error ? error.message : "Unable to read session data.")
+  if (process.argv.includes("--quiet")) console.error("Lens could not create the report. Run ruve-lens in a private terminal.")
+  else console.error(error instanceof Error ? error.message : "Unable to read session data.")
   process.exitCode = 1
 })

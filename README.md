@@ -4,29 +4,41 @@ A private retrospective for engineers who use Claude Code or GitHub Copilot CLI.
 
 **Ruve Lens is deterministic and contains no AI.** The open-source product uses no models, AI SDKs, embeddings, inference services, optional providers or generated advice. It reads existing records as data. Every explanation uses a versioned predicate, counts and fixed text you can inspect. No account, telemetry, background process or runtime package dependency is required.
 
-## Start in your project
+## Install with npm
 
-After installing the alpha, run **`ruve-lens`** from your checkout. It opens a private report using local Claude Code and Copilot CLI history. No PR, plan or workflow exports are needed.
+Node.js 22+ is required. **The registry alpha is pending.** With the verified prebuilt archive in your downloads directory, run this there once.
+
+```sh
+npm install -g ./ruvehq-ruve-lens-0.1.0-alpha.1.tgz
+ruve-lens demo
+```
+
+Then run **`ruve-lens`** in your project. It opens a private local report using Claude Code and Copilot CLI history. No build, account or exports are required. Remove the CLI with `npm uninstall -g @ruvehq/ruve-lens`.
+
+To try the synthetic demo without installing globally, use `npx --offline --package=./ruvehq-ruve-lens-0.1.0-alpha.1.tgz -- ruve-lens demo` in an empty directory with the archive. Once Ruve confirms ownership and releases the alpha on npm, the intended shortcuts are `npx @ruvehq/ruve-lens@alpha` or `npm install -g @ruvehq/ruve-lens@alpha`. **Do not use the registry commands until a verified release is announced.**
+
+## Optional agent commands
+
+Install the CLI globally first. The plugins only request `ruve-lens --quiet` in the current project. That opens the report locally and suppresses paths and findings in shell output. There are no hooks, background jobs, downloads on invocation, or MCP servers. The host assistant handles the slash command and may process its invocation and shell status under its own policies. Use the standalone CLI for a fully model-free workflow.
+
+**Claude Code** (2.1.275+). In Claude Code, use `/plugin install ruve-lens --marketplace ruvehq/ruve-lens`, then `/reload-plugins`. Run **`/ruve-lens:lens-report`** when you want a report.
+
+**GitHub Copilot CLI** (terminal client). In your shell run
+
+```sh
+copilot plugin marketplace add ruvehq/ruve-lens
+copilot plugin install ruve-lens@ruvehq
+```
+
+Start a new Copilot CLI session in your project and invoke **`/lens-report`**. Use `/skills list` to check discovery. This does not install a VS Code extension.
+
+Both installations use this repository as the marketplace. Review it before adding it. There is no public directory listing. To remove the plugin, run `claude plugin uninstall ruve-lens@ruvehq` or `copilot plugin uninstall ruve-lens@ruvehq`. If the browser does not open, run `ruve-lens --no-open` in a private terminal for the file path.
+
+## Find your sessions
 
 If the last 30 days are empty, run `ruve-lens --latest` to end the window at the latest matching activity, including partial sessions. With no matching history it keeps today's date and explains the gap. Use `ruve-lens doctor` for a read-only JSON preview of discovered files, exclusion reasons and per-agent UTC date ranges. Add `--agent claude-code` or `--agent copilot-cli` to scope both discovery and the date. Pin `--as-of` for reproducibility.
 
-## Run the alpha
-
-Use Node.js 22 or newer. From this checkout, install the development tools and build once.
-
-```sh
-npm ci --ignore-scripts
-npm run build
-node dist/cli.js demo
-```
-
-The demo uses synthetic logs. To analyze a project, run the built CLI from that project's directory.
-
-```sh
-node /path/to/ruve-lens/dist/cli.js analyze
-```
-
-For local installation, run `npm pack` in this checkout and install the resulting archive with `npm install -g ./ruve-lens-0.1.0-alpha.1.tgz`. The installed command is `ruve-lens`. The alpha is unpublished. Building from source can require access to npm. The installed analyzer works offline.
+## Commands
 
 | Command | Purpose |
 | --- | --- |
@@ -50,7 +62,7 @@ Suppose a successful edit is followed by a test command in 8 of 12 eligible sess
 
 ## Contribute
 
-Run `npm test` to compile and run the suite. Add reviewed rules in `src/rules.ts`, update the framework version for semantic changes and include positive, negative, incomplete and missing-data tests. Keep examples synthetic. Never commit real logs or personal reports.
+From a source checkout, run `npm ci --ignore-scripts`, then `npm pack` to build the archive. See the [distribution checklist](https://github.com/ruvehq/ruve-lens/blob/main/docs/distribution.md). Run `npm test` to compile and run the suite. Add reviewed rules in `src/rules.ts`, update the framework version for semantic changes and include positive, negative, incomplete and missing-data tests. Keep examples synthetic. Never commit real logs or personal reports.
 
 The deterministic-only requirement applies to every contribution, including features disabled by default. CI checks the dependency and import boundaries, report content and repeatability. Reviewers must also inspect new code and data files. Static checks alone cannot establish the properties of arbitrary future code.
 
