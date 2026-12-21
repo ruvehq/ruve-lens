@@ -39,7 +39,7 @@ function indicator(i: Indicator) {
     </div></details>`
 }
 
-export function html(a: Assessment, demo = false): string {
+export function html(a: Assessment, demo = false, historyHint?:string): string {
   const {window:w, coverage:c, artifacts:config} = a
   const agentRows = a.resources.byAgent
   const byId = (id: string) => a.indicators.find(i => i.id === id)!
@@ -51,7 +51,7 @@ export function html(a: Assessment, demo = false): string {
   const enough = a.indicators.some(i=>i.direction !== "context" && i.current.total >= 5)
   const fallback = !c.current ? "No sessions in this period" : !complete ? "Only incomplete sessions" :
     !enough ? "Too little evidence" : "No comparable history"
-  const next = !c.current ? "Run ruve-lens doctor to check the project, source and date range." :
+  const next = !c.current ? historyHint ?? "Run ruve-lens doctor to check the project, source and date range." :
     !complete ? "Check for missing tool results and export complete logs." :
     !enough ? "Collect five eligible sessions for a practice before choosing a priority." :
     "No practice crossed the action threshold. Check coverage and compare again next period."
@@ -81,7 +81,7 @@ ${lead ? `<h2><a href="#detail-${lead.id}">${lead.title} →</a></h2>
 `<h2>${fallback}</h2><p>Change needs five eligible sessions in each of two consecutive ${w.days}-day periods.</p>`}
 </article>
 <article class="focus"><small>Next step</small><h2>${first?.title ?? (enough ? "Keep monitoring" : "Check coverage")}</h2>
-<p>${first ? first.action : next}</p>
+<p>${first ? first.action : escape(next)}</p>
 <a href="${first ? "#detail-"+first.id : "#resources"}">${first ? "See evidence · "+first.current.hits+"/"+first.current.total+" matched" : "View coverage"} →</a></article>
 </div>
 <div class="explore">

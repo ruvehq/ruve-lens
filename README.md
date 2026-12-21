@@ -4,6 +4,12 @@ A private retrospective for engineers who use Claude Code or GitHub Copilot CLI.
 
 **Ruve Lens is deterministic and contains no AI.** The open-source product uses no models, AI SDKs, embeddings, inference services, optional providers or generated advice. It reads existing records as data. Every explanation uses a versioned predicate, counts and fixed text you can inspect. No account, telemetry, background process or runtime package dependency is required.
 
+## Start in your project
+
+After installing the alpha, run **`ruve-lens`** from your checkout. It opens a private report using local Claude Code and Copilot CLI history. No PR, plan or workflow exports are needed.
+
+If the last 30 days are empty, run `ruve-lens --latest` to end the window at the latest matching activity, including partial sessions. With no matching history it keeps today's date and explains the gap. Use `ruve-lens doctor` for a read-only JSON preview of discovered files, exclusion reasons and per-agent UTC date ranges. Add `--agent claude-code` or `--agent copilot-cli` to scope both discovery and the date. Pin `--as-of` for reproducibility.
+
 ## Run the alpha
 
 Use Node.js 22 or newer. From this checkout, install the development tools and build once.

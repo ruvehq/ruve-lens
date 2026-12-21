@@ -13,11 +13,11 @@ import { rules } from "./rules.js"
 import { agents, framework, type Agent } from "./types.js"
 
 const help = `Ruve Lens · deterministic local practice reports
-  ruve-lens [analyze] [--days 30] [--as-of YYYY-MM-DD] [--agent claude-code|copilot-cli]
+  ruve-lens [analyze] [--days 30] [--as-of YYYY-MM-DD | --latest] [--agent claude-code|copilot-cli]
                       [--source <file-or-directory>] [--format html|json] [--output <new-file>] [--no-open]
                       [--prs merged.json] [--runs runs.json] [--plans plans.json]
   ruve-lens demo      Run a synthetic example
-  ruve-lens doctor    Check source and project coverage
+  ruve-lens doctor    Preview source coverage and dates without writing a report
   ruve-lens explain [indicator]
   ruve-lens evidence <session-id> [--source <file-or-directory>]
 JSON defaults to stdout. Dates use UTC. Reports never overwrite existing files.`
@@ -35,7 +35,7 @@ function reports() {
 async function main() {
   const {positionals, values} = parseArgs({allowPositionals:true, options: {
     plans:{type:"string"}, prs:{type:"string"}, runs:{type:"string"},
-    days:{type:"string"}, "as-of":{type:"string"}, agent:{type:"string"}, source:{type:"string"},
+    latest:{type:"boolean"}, days:{type:"string"}, "as-of":{type:"string"}, agent:{type:"string"}, source:{type:"string"},
     format:{type:"string", default:"html"}, output:{type:"string"}, "no-open":{type:"boolean"},
     help:{type:"boolean", short:"h"}
   }})
@@ -52,7 +52,9 @@ async function main() {
       "Directional rules use an 80% favorable threshold with at least five eligible sessions."].join("\n"))
   }
   const days = Number(values.days ?? 30)
-  const asOf = values["as-of"] ?? (command === "demo" ? "2026-04-30" : date(Date.now()))
+  if (values.latest && (values["as-of"] !== undefined || !["doctor","analyze"].includes(command)))
+    throw new Error("Use --latest with analyze or doctor instead of --as-of.")
+  let asOf = values["as-of"] ?? (command === "demo" ? "2026-04-30" : date(Date.now()))
   const agent = values.agent as Agent | undefined
   if (agent !== undefined && !agents.includes(agent)) throw new Error("Expected --agent claude-code or copilot-cli.")
   if (!["html","json"].includes(values.format)) throw new Error("Expected --format html or json.")
@@ -67,27 +69,38 @@ async function main() {
     if (!path) throw new Error("No matching session ID. Use the original project and source.")
     return console.log(JSON.stringify(path))
   }
+  const discovery = "diagnostics" in input ? input : undefined
+  if (values.latest && discovery?.latest) asOf = discovery.latest
   const delivery = "delivery" in input ? input.delivery : {plans:planSnapshot(values.plans), prs:snapshot("prs",values.prs), runs:snapshot("runs",values.runs)}
   const result = assess({...input, days, asOf, delivery})
   const {coverage,artifacts,planning} = result
-  if (command === "doctor") {
-    const guidance = [...planning.guidance]
+  const hint = !coverage.current && discovery?.latest ?
+    "Latest matching session ended "+discovery.latest+". Run ruve-lens --latest with the same source and agent options." : undefined
+  if (command === "doctor" && discovery) {
+    const {diagnostics,history} = discovery
+    const guidance = delivery?.plans || delivery?.prs ? [...planning.guidance] : []
+    if (!diagnostics.candidates) guidance.push("No JSONL candidates. Check CLAUDE_CONFIG_DIR, COPILOT_HOME or --source.")
+    if (diagnostics.missingDirectory) guidance.push("Some logs lack a working directory. Use original session logs with project metadata.")
+    if (diagnostics.outsideProject) guidance.push("Other projects were skipped. Run from the checkout used for the session.")
+    if (diagnostics.noActivity) guidance.push("Some logs have no supported activity. Check the client version and transcript format.")
     if (!coverage.matched) guidance.unshift("No matching sessions. Run inside the project and check --source and recorded working directories.")
-    else if (!coverage.current) guidance.unshift("Logs found outside this period. Check --as-of and --days.")
+    else if (hint) guidance.unshift(hint)
     if (coverage.excludedPartial) guidance.unshift("Incomplete sessions excluded. Check tool completions and export complete logs.")
     const summary = ({evidence,...counts}:typeof planning.current)=>counts
     const sources = result.delivery.map(({source,supplied,accepted,skipped,duplicates,current,previous})=>
       ({source,supplied,accepted,skipped,duplicates,current:current.total,previous:previous.total}))
-    return console.log(JSON.stringify({framework,coverage,artifacts,sources,guidance,planning:{...planning,
+    return console.log(JSON.stringify({framework,window:result.window,diagnostics,history,coverage,artifacts,sources,guidance,planning:{...planning,
       current:summary(planning.current),previous:summary(planning.previous)}},null,2))
   }
   const json = values.format === "json"
-  const content = json ? JSON.stringify(result, null, 2) : html(result, command === "demo")
+  const content = json ? JSON.stringify(result, null, 2) : html(result, command === "demo", hint)
   if (json && !values.output) return console.log(content)
   const path = values.output ? resolve(values.output) : join(reports(), "index.html")
   writeFileSync(path, content + "\n", { flag:"wx", mode:0o600 })
   console.log("Ruve Lens · " + result.coverage.current + " sessions · " + result.strengths.length +
     " strengths · " + result.priorities.length + " next steps\n" + path)
+  if (hint) console.log(hint)
+  if (values.latest) console.log(discovery?.latest ? "Window ends "+asOf+" UTC" : "No matching sessions. Using today. Run ruve-lens doctor.")
   if (planning.supplied || delivery?.prs) {
     const c = planning.current
     console.log("Merged PRs " + (c.merged ?? "—") + " · approvals " + c.approvals + " · histories " + c.histories +

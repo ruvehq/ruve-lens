@@ -93,7 +93,7 @@ export class Reader {
   add(raw: string, line: number) {
     if (!raw.trim()) return
     let row: Fields
-    try { row = fields(JSON.parse(raw)) }
+    try { row = fields(JSON.parse(line === 1 ? raw.replace(/^\uFEFF/, "") : raw)) }
     catch { this.partial = true; return }
     const type = str(row.type)
     if (!type) { this.partial = true; return }

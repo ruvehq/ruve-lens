@@ -80,12 +80,16 @@ export async function discover({root, source, agent}: Sources) {
     "copilot-cli": join(process.env.COPILOT_HOME || join(homedir(), ".copilot"), "session-state")
   }
   const files: string[] = []
+  const diagnostics = {outsideProject:0, missingDirectory:0, wrongAgent:0, noActivity:0,
+    candidates:0, missingStores:[] as Agent[]}
   if (source) files.push(...candidates(resolve(source)))
   else for (const key of agents) {
-    if ((agent && key !== agent) || !existsSync(stores[key])) continue
+    if (agent && key !== agent) continue
+    if (!existsSync(stores[key])) { diagnostics.missingStores.push(key); continue }
     coverage.stores.push(key)
     try { files.push(...candidates(stores[key], key)) } catch { coverage.unreadable++ }
   }
+  diagnostics.candidates = files.length
   for (const file of files) {
     const reader = new Reader()
     try {
@@ -96,15 +100,20 @@ export async function discover({root, source, agent}: Sources) {
         for await (const raw of createInterface({ input: stream, crlfDelay: Infinity })) {
           reader.add(raw, ++line)
           if (reader.cwd && !matched) {
-            if (!belongs(root, reader.cwd)) break
+            if (!belongs(root, reader.cwd)) { diagnostics.outsideProject++; break }
             matched = true
           }
         }
       } finally { stream.destroy() }
-      if (!reader.cwd) { coverage.unrecognized++; continue }
-      if (!matched || (agent && reader.agent !== agent)) continue
+      if (!reader.cwd) {
+        if (reader.agent) diagnostics.missingDirectory++
+        coverage.unrecognized++
+        continue
+      }
+      if (!matched) continue
+      if (agent && reader.agent !== agent) { diagnostics.wrongAgent++; continue }
       const session = reader.finish(relative(root, file))
-      if (!session) { coverage.unrecognized++; continue }
+      if (!session) { diagnostics.noActivity++; coverage.unrecognized++; continue }
       if (source && !coverage.stores.includes(session.agent)) coverage.stores.push(session.agent)
       const prior = sessions.get(session.id)
       if (prior) {
@@ -118,5 +127,12 @@ export async function discover({root, source, agent}: Sources) {
   const ordered = [...sessions.values()].sort((a,b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
   coverage.matched = ordered.length
   coverage.partial = ordered.filter(s => s.partial).length
-  return { sessions: ordered, coverage, locations, project: basename(root), artifacts: inspect(root) }
+  const history = agents.filter(key=>!agent || agent===key).map(key=>{
+    const rows = ordered.filter(s=>s.agent===key)
+    const dates = rows.map(s=>new Date(s.events.at(-1)!.at).toISOString().slice(0,10)).sort()
+    return {agent:key, matched:rows.length, partial:rows.filter(s=>s.partial).length,
+      earliest:dates[0] ?? null, latest:dates.at(-1) ?? null}
+  })
+  const latest = history.flatMap(h=>h.latest ?? []).sort().at(-1)
+  return { sessions: ordered, coverage, diagnostics, history, latest, locations, project: basename(root), artifacts: inspect(root) }
 }
