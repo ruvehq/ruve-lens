@@ -62,7 +62,7 @@ function readArray<T>(source:string, path:string|undefined, parse:(rows:unknown[
   }
 }
 
-export function delivery(input: Delivery, start:number, end:number) {
+export function delivery(input: Delivery, start:number, end:number, priorEnd=start) {
   return (["prs","runs"] as const).map(source => {
     const data = input[source]
     const pr = source === "prs"
@@ -76,7 +76,7 @@ export function delivery(input: Delivery, start:number, end:number) {
       return {value:value === null ? null : Number(value.toFixed(2)), total:n, evidence}
     }
     const current = period(start,end)
-    const previous = period(start-(end-start),start)
+    const previous = period(priorEnd-(end-start),priorEnd)
     const delta = current.total >= 5 && previous.total >= 5 ?
       Number((current.value! - previous.value!).toFixed(2)) : null
     const action = pr ? "Inspect the longest PRs for waiting time and split independent changes before review." :
@@ -118,7 +118,7 @@ export function normalizePlans(rows:unknown[]) {
   return {index, invalidId, duplicates}
 }
 
-export function planning(input:Delivery, start:number, end:number) {
+export function planning(input:Delivery, start:number, end:number, priorEnd=start) {
   const {prs,plans} = input
   const linked = new Map<number,Plan>()
   let unmatched = 0
@@ -155,7 +155,7 @@ export function planning(input:Delivery, start:number, end:number) {
       revisedPercent:known.length ? Number((100*revised/known.length).toFixed(2)) : null,
       reasons,evidence}
   }
-  const previous = period(start-(end-start),start), current = period(start,end)
+  const previous = period(priorEnd-(end-start),priorEnd), current = period(start,end)
   const guidance:string[] = []
   if (!prs) guidance.push("Supply --prs merged.json to establish the merged PR sample.")
   else if (!current.merged) guidance.push("Check merge dates against --as-of and --days and inspect skipped PR rows.")

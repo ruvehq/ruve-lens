@@ -18,12 +18,12 @@ function delta(i: Indicator) {
 }
 function indicator(i: Indicator) {
   const c = i.current
-  const events = i.evidence.map(m => {
+  const events = [i.evidence, i.baselineEvidence ?? []].map((rows,index)=>rows.map(m => {
     const first = m.events[0]
-    return `<tr><td>${first.at.slice(0,10)}</td><td>${labels[first.agent]}</td>
+    return `<tr><td>${i.baselineEvidence ? (index ? "Baseline · " : "Current · ") : ""}${first.at.slice(0,10)}</td><td>${labels[first.agent]}</td>
       <td><code>${first.session}</code></td><td>${m.hit ? "Matched" : "No match"}</td><td>${m.events.map(e =>
         e.kind + " L" + e.line + (e.resultLine ? "–" + e.resultLine : "")).join(" → ")}</td></tr>`
-  }).join("")
+  }).join("")).join("")
   return `<details class="rule ${i.status}" id="${i.id}"><summary>
     <span class="name"><i></i>${i.title}</span><span class="tag">${i.classification}</span>
     <span class="bar"><b style="width:${c.rate ?? 0}%"></b></span>
@@ -33,7 +33,7 @@ function indicator(i: Indicator) {
     <h3>${i.summary}</h3><p>The rule covers ${i.eligible}. ${i.condition} ${i.limitation}</p>
     ${c.total ? `<p class="tip"><b>Try next</b> &nbsp; ${i.action}</p>` : ""}
     ${i.byAgent.map(x=>`<p><b>${labels[x.agent]}</b> · Previous ${pct(x.previous.rate)} (${x.previous.hits}/${x.previous.total}) → Current ${pct(x.current.rate)} (${x.current.hits}/${x.current.total}) · ${x.delta === null ? "Insufficient history" : x.delta + " pp"} · ${x.current.partial} of ${x.current.sessions} current sessions incomplete</p>`).join("")}
-    ${events ? `<details class="evidence"><summary>Inspect evidence · ${c.total} sessions</summary>
+    ${events ? `<details class="evidence"><summary>Inspect evidence · ${c.total} current${i.baselineEvidence ? " · "+i.previous.total+" baseline" : ""}</summary>
     <p>Use <code>ruve-lens evidence &lt;session-id&gt;</code> in this project to locate the original log. A missing match shows the event that made the session eligible.</p>
     <div class="scroll"><table><thead><tr><th>UTC date</th><th>Agent</th><th>Session ID</th><th>Rule</th><th>Log lines</th></tr></thead><tbody>${events}</tbody></table></div></details>` : ""}
     </div></details>`
@@ -41,6 +41,7 @@ function indicator(i: Indicator) {
 
 export function html(a: Assessment, demo = false, historyHint?:string): string {
   const {window:w, coverage:c, artifacts:config} = a
+  const comparison = a.comparison
   const agentRows = a.resources.byAgent
   const byId = (id: string) => a.indicators.find(i => i.id === id)!
   const first = a.priorities.length ? byId(a.priorities[0]) : undefined
@@ -71,14 +72,14 @@ export function html(a: Assessment, demo = false, historyHint?:string): string {
 <main class="wrap">
 <div class="title"><div><small>${demo ? "Sample report · " : ""}${escape(a.project)}</small><h1>Practice snapshot</h1></div>
 <div class="dates">${when(w.from)} – ${when(w.through)}</div></div>
-<div class="meta"><b>${c.current ? complete+" of "+c.current+" sessions complete" : "No matching sessions"}</b>${issues ? `<span>${issues} file issues</span>` : ""}</div>
+<div class="meta"><b>${c.current ? complete+" of "+c.current+" sessions complete" : "No matching sessions"}</b>${comparison ? `<span>Baseline · ${w.previousFrom} – ${comparison.through}</span>` : ""}${issues ? `<span>${issues} file issues</span>` : ""}</div>
 <div class="cards">
 <article class="signal"><small>What changed</small>
 ${lead ? `<h2><a href="#detail-${lead.id}">${lead.title} →</a></h2>
 <div class="movement"><strong>${pct(lead.previous.rate)} → ${pct(lead.current.rate)}</strong>
 <b class="${lead.trend}">${delta(lead)}</b></div>
-<p>${lead.previous.hits}/${lead.previous.total} prior ${w.days} days · ${lead.current.hits}/${lead.current.total} now</p>` :
-`<h2>${fallback}</h2><p>Change needs five eligible sessions in each of two consecutive ${w.days}-day periods.</p>`}
+<p>${lead.previous.hits}/${lead.previous.total} ${comparison ? "baseline" : "prior "+w.days+" days"} · ${lead.current.hits}/${lead.current.total} now</p>` :
+`<h2>${fallback}</h2><p>Change needs five eligible sessions in each of two ${w.days}-day periods.</p>`}
 </article>
 <article class="focus"><small>Next step</small><h2>${first?.title ?? (enough ? "Keep monitoring" : "Check coverage")}</h2>
 <p>${first ? first.action : escape(next)}</p>
@@ -86,7 +87,7 @@ ${lead ? `<h2><a href="#detail-${lead.id}">${lead.title} →</a></h2>
 </div>
 <div class="explore">
 <details class="chapter"><summary>Trends <span>Weekly changes</span></summary>
-<section id="progress"><h2>Progress over time</h2><p>${gains} improving practices. Compared with the preceding ${w.days} days starting ${when(w.previousFrom)}. Change is in percentage points (pp), with at least five eligible sessions in each period.</p>
+<section id="progress"><h2>Progress over time</h2>${baselineReport(a,demo)}<p>${gains} improving practices. Compared with the ${w.days} days starting ${when(w.previousFrom)}. Change is in percentage points (pp), with at least five eligible sessions in each period.</p>
 <div class="panel scroll"><table><thead><tr><th>Practice</th><th>Previous</th><th>Current</th><th>Weekly matches</th><th>Trend</th></tr></thead><tbody>
 ${a.indicators.map(i=>`<tr><td>${i.title}</td><td>${pct(i.previous.rate)} <span>(${i.previous.hits}/${i.previous.total})</span></td>
 <td>${pct(i.current.rate)}</td><td><div class="weeks">${i.weekly.map(b=>`<span title="${b.from} – ${b.through} · ${b.hits}/${b.total}" style="--rate:${b.rate ?? 0}%">${pct(b.rate)}</span>`).join("")}</div></td><td class="${i.trend}">${i.trend}</td></tr>`).join("")}
@@ -154,4 +155,25 @@ ${p.guidance.length ? `<p class="tip">${p.guidance.map(escape).join(" ")}</p>` :
 ${periods.some(s=>s.merged) ? `<details class="method"><summary>Inspect linked export rows</summary><div class="scroll"><table>
 <thead><tr><th>Period</th><th>PR row</th><th>Plan row</th><th>Hours</th><th>Revised</th><th>Missing evidence</th></tr></thead><tbody>
 ${periods.map((s,i)=>s.evidence.map(e=>`<tr><td>${i?"Current":"Previous"}</td><td>${e.prRow}</td><td>${e.planRow ?? "—"}</td><td>${e.hours?.toFixed(2) ?? "—"}</td><td>${e.revised === null ? "—" : e.revised ? "Yes" : "No"}</td><td>${escape(e.reason ?? "—")}</td></tr>`).join("")).join("")}</tbody></table></div></details>` : ""}</section>`
+}
+
+function baselineReport(a:Assessment,demo:boolean) {
+  const b = a.comparison
+  if (!b) return ""
+  const examples = [...new Set(b.tokens.flatMap(t=>t.inspect ?? []))]
+  return `<p>Baseline · ${a.coverage.previous} sessions, ${b.partial} incomplete. Current · ${a.coverage.current} sessions, ${a.coverage.excludedPartial} incomplete. Compare each agent separately if your tool mix changed.</p>
+  <h3>Median tokens per complete session</h3>
+  <p>Counts show reporting sessions over complete sessions. Change needs five reporting sessions on each side. Higher usage can reflect different tasks. Inspect the largest sessions before changing your workflow.</p>
+  ${b.tokens.length ? `<div class="panel scroll"><table><thead><tr><th>Agent</th><th>Field</th><th>Baseline</th><th>Current</th><th>Change</th></tr></thead><tbody>
+  ${b.tokens.map(t=>`<tr><td>${labels[t.agent]}</td><td>${t.field}</td>${[t.previous,t.current].map(s=>`<td>${fmt(s.median)} (${s.reporting}/${s.complete})</td>`).join("")}<td>${fmt(t.delta)}</td></tr>`).join("")}
+  </tbody></table></div>` : "<p>No matching sessions.</p>"}
+  ${examples.map(id=>{
+    const fields = b.tokens.filter(t=>t.inspect===id)
+    const source = demo ? `synthetic session <code>${id}</code> below` : `<code>ruve-lens evidence ${id}</code> with the same source options`
+    return `<p class="tip">${labels[fields[0].agent]} · Median ${fields.map(t=>t.field).join(" and ")} usage rose. Inspect ${source}. Check task scope and repeated steps before drawing conclusions.</p>`
+  }).join("")}
+  <details class="method"><summary>Compare session token evidence</summary>
+  <div class="scroll"><table><thead><tr><th>Period</th><th>Agent</th><th>Session</th><th>Input</th><th>Output</th></tr></thead><tbody>
+  ${[b.sessions,a.resources.sessions].map((rows,i)=>rows.filter(s=>!s.partial).map(s=>`<tr><td>${i?"Current":"Baseline"}</td><td>${labels[s.agent]}</td><td><code>${s.id}</code></td><td>${fmt(s.tokens.input ?? null)}</td><td>${fmt(s.tokens.output ?? null)}</td></tr>`).join("")).join("")}
+  </tbody></table></div></details>`
 }

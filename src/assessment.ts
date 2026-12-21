@@ -3,6 +3,7 @@ import { agents, day, framework, type Artifacts, type Coverage, type Evidence, t
 import { rules } from "./rules.js"
 
 export interface Input {
+  baseline?: string
   delivery?: Delivery
   sessions: Session[]
   artifacts: Artifacts
@@ -70,6 +71,27 @@ function resourceSummary(sessions: Session[]) {
   return { byAgent, sessions: durations }
 }
 
+function tokenComparison(current:Session[], previous:Session[]) {
+  return agents.flatMap(agent=>{
+    function sample(rows:Session[],field:"input"|"output") {
+      const sessions = rows.filter(s=>s.agent===agent)
+      const complete = sessions.filter(s=>!s.partial)
+      const values = complete.flatMap(s=>s.usage[field] ?? []).sort((a,b)=>a-b)
+      const n = values.length
+      return {sessions:sessions.length, complete:complete.length, reporting:n,
+        median:n ? (values[Math.floor((n-1)/2)]+values[Math.floor(n/2)])/2 : null}
+    }
+    return (["input","output"] as const).map(field=>{
+      const a = sample(current,field), b = sample(previous,field)
+      const delta = a.reporting >= 5 && b.reporting >= 5 ? a.median! - b.median! : null
+      const largest = current.filter(s=>s.agent===agent && !s.partial && s.usage[field] !== undefined)
+        .sort((x,y)=>y.usage[field]! - x.usage[field]!)[0]
+      const inspect = delta !== null && delta > 0 && largest ? largest.id : null
+      return {agent,field,current:a,previous:b,delta,inspect}
+    }).filter(r=>r.current.sessions || r.previous.sessions)
+  })
+}
+
 export function assess(input: Input) {
   const {days, asOf, project, artifacts, coverage} = input
   const end = Date.parse(asOf + "T00:00:00Z") + day
@@ -84,7 +106,11 @@ export function assess(input: Input) {
     })
   }
   const current = window(start,end)
-  const previous = window(start - days*day,start)
+  const priorEnd = input.baseline === undefined ? start : Date.parse(input.baseline+"T00:00:00Z")+day
+  if (!Number.isFinite(priorEnd) || priorEnd > start ||
+      (input.baseline !== undefined && date(priorEnd-day) !== input.baseline))
+    throw new Error("Expected --baseline YYYY-MM-DD ending before the current window starts.")
+  const previous = window(priorEnd - days*day,priorEnd)
   const weeks: {from: string, through: string, sessions: Session[]}[] = []
   for (let from = start; from < end; from += 7*day) {
     const until = Math.min(from + 7*day,end)
@@ -93,7 +119,7 @@ export function assess(input: Input) {
   const indicators = rules.map(({evaluate, ...definition}) => {
     const rule = {evaluate, ...definition}
     const {evidence, ...now} = measure(rule,current,true)
-    const prior = measure(rule,previous,false)
+    const prior = measure(rule,previous,!!input.baseline)
     const delta = now.total >= 5 && prior.total >= 5 ? now.rate! - prior.rate! : null
     const weekly = weeks.map(w => {
       const {hits, total, rate} = measure(rule,w.sessions,false)
@@ -120,7 +146,8 @@ export function assess(input: Input) {
     const stage = ["Outcomes","Friction"].includes(rule.group) ? "Lagging" :
       rule.group === "Resources" ? "Context" : "Leading"
     return { ...definition, stage, byAgent, summary, status, current: now, previous: {hits: prior.hits, total: prior.total, rate: prior.rate},
-      delta, trend, weekly, evidence, good }
+      delta, trend, weekly, evidence, good,
+      ...(input.baseline ? {baselineEvidence:prior.evidence} : {}) }
   })
   // Ties retain the published registry order. Never prioritize text heuristics.
   const strengths = indicators.filter(i => i.status === "strength").sort((a,b) => b.good-a.good)
@@ -129,11 +156,13 @@ export function assess(input: Input) {
     .sort((a,b) => (b.current.total-b.good) - (a.current.total-a.good)).slice(0,3).map(i => i.id)
   const partial = current.filter(s => s.partial).length
   return {
-    planning: planning(input.delivery ?? {},start,end),
-    delivery: delivery(input.delivery ?? {},start,end),
-    framework, project, window: {from: date(start), through: asOf, days, previousFrom: date(start-days*day)},
+    planning: planning(input.delivery ?? {},start,end,priorEnd),
+    delivery: delivery(input.delivery ?? {},start,end,priorEnd),
+    framework, project, window: {from: date(start), through: asOf, days, previousFrom: date(priorEnd-days*day)},
     coverage: {...coverage, current: current.length, previous: previous.length, excludedPartial: partial},
-    artifacts, strengths, priorities, indicators, resources: resourceSummary(current)
+    artifacts, strengths, priorities, indicators, resources: resourceSummary(current),
+    ...(input.baseline ? {comparison:{through:input.baseline, partial:previous.filter(s=>s.partial).length,
+      sessions:resourceSummary(previous).sessions, tokens:tokenComparison(current,previous)}} : {})
   }
 }
 

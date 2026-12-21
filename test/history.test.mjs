@@ -70,3 +70,41 @@ test("default stores, doctor dry run, stale history, scope and agent-specific la
   assert.doesNotMatch(report,/PRIVATE_SENTINEL|lens-home-/)
   assert.throws(()=>run("--latest","--as-of","2026-04-30"),/instead of --as-of/)
 })
+
+test("historical baseline skips the gap, keeps agent coverage and anchors both periods",t=>{
+  const {home,run,add} = history(t)
+  for (let i=0;i<5;i++) {
+    add("past"+i,"2024-02-29T23:59:59Z")
+    add("current"+i,"2024-04-30T00:00:00Z")
+  }
+  add("gap","2024-04-29T23:59:59Z")
+  const args = ["--latest","--days","1","--baseline","2024-02-29"]
+  const result = JSON.parse(run(...args,"--format","json"))
+  assert.equal(result.window.previousFrom,"2024-02-29")
+  assert.equal(result.coverage.previous,10)
+  assert.equal(result.coverage.current,10)
+  assert.equal(result.indicators[0].baselineEvidence.length,5)
+  assert.equal(result.indicators[0].baselineEvidence[0].events[0].at,"2024-02-29T23:59:59.000Z")
+  assert.equal(result.indicators[0].current.rate,0)
+  const tokens = result.comparison.tokens
+  assert.equal(tokens[0].current.median,null)
+  assert.equal(tokens[1].previous.median,42)
+  assert.equal(tokens[1].delta,0)
+  assert.equal(tokens[3].previous.median,100)
+  const out = join(home,"report.html")
+  run(...args,"--output",out,"--no-open")
+  const html = readFileSync(out,"utf8")
+  assert.match(html,/Median tokens per complete session/)
+  assert.match(html,/Baseline · 2024-02-29/)
+  assert.doesNotMatch(html,/PRIVATE_SENTINEL|undefined|NaN/)
+  assert.throws(()=>run(...args.slice(0,-1),"2024-04-30"),/ending before/)
+  assert.throws(()=>run(...args.slice(0,-1),"2024-02-30"),/ending before/)
+  assert.equal(JSON.parse(run("doctor",...args)).baselineThrough,"2024-02-29")
+})
+
+test("default current history needs no source or exports",t=>{
+  const {run,add} = history(t)
+  add("now",new Date().toISOString())
+  const report = run("--no-open").trim().split("\n")[1].trim()
+  assert.match(readFileSync(report,"utf8"),/2 of 2 sessions complete/)
+})

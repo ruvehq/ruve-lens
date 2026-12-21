@@ -122,3 +122,25 @@ test("precommit requires a completed final check and preserves agent denominator
   assert.equal(rule.evaluate([edit,{...check,resultLine:7},commit]),undefined)
   assert.equal(rule.evaluate([edit,check,{...edit,line:4,resultLine:4},commit]).hit,false)
 })
+
+test("custom baseline shares delivery windows and only compares complete reporting samples",()=>{
+  const input = demo()
+  const baseline = "2026-02-28"
+  const gap = assess({...input,baseline})
+  assert.equal(gap.delivery[0].previous.value,null)
+  assert.equal(gap.planning.previous.merged,0)
+  assert.equal(gap.comparison.tokens[0].delta,null)
+  const rows = Array.from({length:12},(_,i)=>({...input.sessions[0],agent:"claude-code",id:String(i),
+    events:[{kind:"message",line:1,at:Date.parse(i<6 ? baseline : "2026-04-29")}],
+    partial:i===11,usage:{input:i<6?0:i,output:i<4?3:undefined}}))
+  const result = assess({...input,baseline,sessions:rows})
+  const [a,b] = result.comparison.tokens
+  assert.equal(a.previous.median,0)
+  assert.equal(a.current.median,8)
+  assert.equal(a.delta,8)
+  assert.equal(a.inspect,"10")
+  assert.equal(a.current.complete,5)
+  assert.equal(b.previous.reporting,4)
+  assert.equal(b.delta,null)
+  assert.equal(b.inspect,null)
+})

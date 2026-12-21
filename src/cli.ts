@@ -13,7 +13,7 @@ import { rules } from "./rules.js"
 import { agents, framework, type Agent } from "./types.js"
 
 const help = `Ruve Lens · deterministic local practice reports
-  ruve-lens [analyze] [--days 30] [--as-of YYYY-MM-DD | --latest] [--agent claude-code|copilot-cli]
+  ruve-lens [analyze] [--days 30] [--as-of YYYY-MM-DD | --latest] [--baseline YYYY-MM-DD] [--agent claude-code|copilot-cli]
                       [--source <file-or-directory>] [--format html|json] [--output <new-file>] [--no-open]
                       [--prs merged.json] [--runs runs.json] [--plans plans.json]
   ruve-lens demo      Run a synthetic example
@@ -35,7 +35,7 @@ function reports() {
 async function main() {
   const {positionals, values} = parseArgs({allowPositionals:true, options: {
     plans:{type:"string"}, prs:{type:"string"}, runs:{type:"string"},
-    latest:{type:"boolean"}, days:{type:"string"}, "as-of":{type:"string"}, agent:{type:"string"}, source:{type:"string"},
+    baseline:{type:"string"}, latest:{type:"boolean"}, days:{type:"string"}, "as-of":{type:"string"}, agent:{type:"string"}, source:{type:"string"},
     format:{type:"string", default:"html"}, output:{type:"string"}, "no-open":{type:"boolean"},
     help:{type:"boolean", short:"h"}
   }})
@@ -43,6 +43,8 @@ async function main() {
   if (values.help) return console.log(help)
   if (!["analyze","doctor","evidence","explain","demo"].includes(command) ||
       positionals.length > (["explain","evidence"].includes(command) ? 2 : 1)) throw new Error(help)
+  if (values.baseline !== undefined && !["doctor","analyze","demo"].includes(command))
+    throw new Error("Use --baseline with analyze, doctor or demo.")
   if (command === "explain") {
     const rule = rules.find(r => r.id === id)
     if (id && !rule) throw new Error("Unknown indicator. Run ruve-lens explain to list indicators.")
@@ -72,7 +74,7 @@ async function main() {
   const discovery = "diagnostics" in input ? input : undefined
   if (values.latest && discovery?.latest) asOf = discovery.latest
   const delivery = "delivery" in input ? input.delivery : {plans:planSnapshot(values.plans), prs:snapshot("prs",values.prs), runs:snapshot("runs",values.runs)}
-  const result = assess({...input, days, asOf, delivery})
+  const result = assess({...input, days, asOf, delivery, baseline:values.baseline})
   const {coverage,artifacts,planning} = result
   const hint = !coverage.current && discovery?.latest ?
     "Latest matching session ended "+discovery.latest+". Run ruve-lens --latest with the same source and agent options." : undefined
@@ -89,7 +91,7 @@ async function main() {
     const summary = ({evidence,...counts}:typeof planning.current)=>counts
     const sources = result.delivery.map(({source,supplied,accepted,skipped,duplicates,current,previous})=>
       ({source,supplied,accepted,skipped,duplicates,current:current.total,previous:previous.total}))
-    return console.log(JSON.stringify({framework,window:result.window,diagnostics,history,coverage,artifacts,sources,guidance,planning:{...planning,
+    return console.log(JSON.stringify({framework,window:result.window,baselineThrough:result.comparison?.through,diagnostics,history,coverage,artifacts,sources,guidance,planning:{...planning,
       current:summary(planning.current),previous:summary(planning.previous)}},null,2))
   }
   const json = values.format === "json"
@@ -99,6 +101,8 @@ async function main() {
   writeFileSync(path, content + "\n", { flag:"wx", mode:0o600 })
   console.log("Ruve Lens · " + result.coverage.current + " sessions · " + result.strengths.length +
     " strengths · " + result.priorities.length + " next steps\n" + path)
+  if (result.comparison) console.log("Baseline "+result.window.previousFrom+" through "+result.comparison.through+
+    " UTC · "+coverage.previous+" sessions")
   if (hint) console.log(hint)
   if (values.latest) console.log(discovery?.latest ? "Window ends "+asOf+" UTC" : "No matching sessions. Using today. Run ruve-lens doctor.")
   if (planning.supplied || delivery?.prs) {

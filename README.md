@@ -90,3 +90,13 @@ node dist/cli.js analyze --prs ../prs.json --plans ../plans.json --as-of 2026-04
 Start with `doctor` for a JSON coverage check. It reports missing inputs, skipped rows, unmatched numbers and fixes without exporting transcripts or report evidence. Adjust the date for your data. In the report, expand **Inspect linked export rows** to trace missing evidence to the original array positions. See [the framework](docs/framework.md) for definitions and limitations.
 
 See [Report theme](docs/brand.md) for Ruve asset provenance, offline typography and accessibility checks.
+
+## Compare with a specific earlier run
+
+Keep the end date and window length from your first report. To compare 14 days ending April 30 with 14 days ending February 28, run:
+
+```sh
+ruve-lens --days 14 --as-of 2026-04-30 --baseline 2026-02-28
+```
+
+Use `--latest` in place of `--as-of` to follow the latest matching local session. Open **Trends** for per-agent input and output medians and **Evidence** for both periods’ source lines. Keep the project, agent and source filters consistent. Lens recalculates both windows from today's local files. It cannot recreate expired sessions or prove a workflow change caused an outcome.
