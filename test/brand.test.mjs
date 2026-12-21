@@ -54,7 +54,7 @@ test("HTML embeds the pinned CSS once and preserves the canonical pixel r geomet
   const svg = readFileSync("vendor/ruve/mark.svg","utf8")
   const report = html(assess(demo()),true)
   assert.equal(report.split(css).length,2)
-  assert.ok(report.includes(svg.slice(svg.indexOf("viewBox="),svg.indexOf("</svg>"))))
+  assert.ok(report.includes(svg.slice(svg.indexOf("shape-rendering="),svg.indexOf("</svg>"))))
   for (const [,name] of css.matchAll(/(--ruve-[\w-]+):/g))
     assert.equal(report.split(name+":").length,2,name)
 })

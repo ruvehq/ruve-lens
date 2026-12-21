@@ -1,6 +1,6 @@
 # Ruve report theme
 
-Lens pins [ruvehq/ruve-assets 1.2.0](https://github.com/ruvehq/ruve-assets/tree/76a377b80be4001e181bec974029573cbbaaadc5/tokens). The five files in `vendor/ruve` are byte-for-byte copies of the release. Its six brand primitives and typography were checked against the website at revision `ec77023c4dbacbc5e3e42f0a6333930310ece093`. The wide pixel r SVG has Git blob ID `c30e8c60303cb165db566a47c68dff67506a7635`.
+Lens pins [ruvehq/ruve-assets 1.3.0](https://github.com/ruvehq/ruve-assets/tree/27ce6c81e6e972c20abab19fcec64c8f3851b88b/tokens). The five files in `vendor/ruve` are byte-for-byte copies of the release. Its six brand primitives and typography were checked against the website at revision `ec77023c4dbacbc5e3e42f0a6333930310ece093`. The stepped pixel r SVG has Git blob ID `e0021f731d44934bc4c9695ca68f3ad6544f428f`.
 
 ## Updating the pin
 
@@ -11,6 +11,6 @@ Lens pins [ruvehq/ruve-assets 1.2.0](https://github.com/ruvehq/ruve-assets/tree/
 
 ## Offline rendering
 
-The report inlines the shared CSS before Lens styles. The SVG keeps its geometry and terracotta fill. HTML supplies its namespace, and the decorative mark is hidden from assistive technology beside the product name. Fonts use shared family stacks with local fallbacks. The plugin icon comes from exports/ruve-square-light.png at the same pin. No runtime downloads are required.
+The report inlines the shared CSS before Lens styles. The SVG keeps its geometry in a tight viewBox, with terracotta on light and orange on dark. HTML supplies its namespace, and the decorative mark is hidden from assistive technology beside the product name. Fonts use shared family stacks with local fallbacks. The plugin icon comes from exports/ruve-square-light.png at the same pin. No runtime downloads are required.
 
 Use shared semantic roles for light surfaces, text, status and focus. Lens supplies dark surfaces and high-contrast status variants, chart shades and a darker light-mode action color. Use visible labels or values with color. Test ordinary text at 4.5 to 1 and focus and chart marks at 3 to 1.
