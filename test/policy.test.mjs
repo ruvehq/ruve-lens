@@ -47,7 +47,7 @@ test("reports repeat byte for byte, irrespective of input order", () => {
   assert.equal(JSON.stringify(first), JSON.stringify(second))
   assert.equal(html(first), html(second))
   const report = html(first)
-  assert.doesNotMatch(report.replaceAll(/url\(#(?:ring|inside|outside)\)/g,""), /<script|<iframe|<link |<img|https?:\/\/|url\(|@import|\[object Object\]|undefined/i)
+  assert.doesNotMatch(report, /<script|<iframe|<link |<img|https?:\/\/|url\(|@import|\[object Object\]|undefined/i)
   assert.match(report, /default-src 'none'/)
   assert.doesNotMatch(html({...first,project:'<script>alert("unsafe")</script>'}), /<script>/i)
 })
