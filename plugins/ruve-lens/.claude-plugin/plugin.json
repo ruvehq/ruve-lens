@@ -1,6 +1,6 @@
 {
   "name": "ruve-lens",
-  "version": "0.1.0-alpha.2",
+  "version": "0.1.0-alpha.3",
   "author": { "name": "Ruve" },
   "description": "Open a local coding practice report on explicit request.",
   "license": "Apache-2.0"
