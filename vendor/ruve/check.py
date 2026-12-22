@@ -57,8 +57,8 @@ def digest(content):
 
 def pin(css):
     require(digest((root / "mark.svg").read_bytes()) ==
-            "d9e19cb480f733919c1c0eb75f9ed3b2ff0486d7f6e20eba321614ab6eb22ed1",
-            "Expected the approved stepped pixel r")
+            "23c9f4d62ac0c8f7606b388ca8c9a4868a5a93d19cd3d3a7b383f258458624f7",
+            "Expected the approved isometric block r")
     return f"ruvehq/ruve-assets {version} {digest(source)} {digest(css)} {digest((root / 'mark.svg').read_bytes())}\n".encode()
 
 

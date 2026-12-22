@@ -1,6 +1,6 @@
 # Ruve report theme
 
-Lens pins [ruvehq/ruve-assets 1.3.0](https://github.com/ruvehq/ruve-assets/tree/27ce6c81e6e972c20abab19fcec64c8f3851b88b/tokens). The five files in `vendor/ruve` are byte-for-byte copies of the release. Its six brand primitives and typography were checked against the website at revision `ec77023c4dbacbc5e3e42f0a6333930310ece093`. The stepped pixel r SVG has Git blob ID `e0021f731d44934bc4c9695ca68f3ad6544f428f`.
+Lens pins [ruvehq/ruve-assets 1.4.0](https://github.com/ruvehq/ruve-assets/tree/903170401681a0376a01fbea1fb3771a79176f4c/tokens). The five files in `vendor/ruve` are byte-for-byte copies of the release. Its six brand primitives and typography were checked against the website at revision `ec77023c4dbacbc5e3e42f0a6333930310ece093`. The isometric block r SVG has Git blob ID `3110d849a321dba458634739be99db1d11b79915`.
 
 ## Updating the pin
 

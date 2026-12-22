@@ -49,12 +49,12 @@ test("one decorative offline Ruve mark with no external resources",()=>{
   for (const [,id] of mark.matchAll(/url\(#(\w+)\)/g)) assert.ok(mark.includes('id="'+id+'"'))
 })
 
-test("HTML embeds the pinned CSS once and preserves the canonical pixel r geometry",()=>{
+test("HTML embeds the pinned CSS once and preserves the canonical isometric block r geometry",()=>{
   const css = readFileSync("vendor/ruve/ruve.css","utf8")
   const svg = readFileSync("vendor/ruve/mark.svg","utf8")
   const report = html(assess(demo()),true)
   assert.equal(report.split(css).length,2)
-  assert.ok(report.includes(svg.slice(svg.indexOf("shape-rendering="),svg.indexOf("</svg>"))))
+  assert.ok(report.includes(svg.slice(svg.indexOf("viewBox="),svg.indexOf("</svg>"))))
   for (const [,name] of css.matchAll(/(--ruve-[\w-]+):/g))
     assert.equal(report.split(name+":").length,2,name)
 })
