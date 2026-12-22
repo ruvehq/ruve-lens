@@ -10,7 +10,6 @@ export const style = `${brand}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 var(--ruve-font-body);font-variant-numeric:tabular-nums}
 .wrap{width:min(1100px,91%);margin:auto}a{color:inherit;text-decoration:none}a:hover,summary:hover{color:var(--action);text-decoration:underline;text-underline-offset:4px}header{background:var(--bg);border-bottom:1px solid var(--line)}
 .top,.brand,.private,.title,.meta,.good,.setup div,.name,.weeks{display:flex;align-items:center}.top,.title,.setup div{justify-content:space-between}.top{min-height:72px;gap:16px;flex-wrap:wrap}
-@media(prefers-color-scheme:dark){.brand svg path{fill:var(--ruve-orange)}}
 .brand{font-weight:750;font-size:21px;letter-spacing:-.8px;gap:10px}.brand svg{flex:none}.brand:hover{text-decoration:none}
 h1,h2,h3,.brand{font-family:var(--ruve-font-display)}code,small,.dates,.columns,th{font-family:var(--ruve-font-mono)}
 .private{gap:8px;color:var(--gray);font-size:13px;font-weight:600}.private i{background:var(--ruve-primary);width:7px;height:7px;border-radius:50%;box-shadow:0 0 0 4px var(--cool)}

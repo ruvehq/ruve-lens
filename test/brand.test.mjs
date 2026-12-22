@@ -58,3 +58,8 @@ test("HTML embeds the pinned CSS once and preserves the canonical isometric bloc
   for (const [,name] of css.matchAll(/(--ruve-[\w-]+):/g))
     assert.equal(report.split(name+":").length,2,name)
 })
+
+test("the inline mark stays terracotta across themes",()=>{
+  assert.match(mark, /<path fill="#C4542D"/)
+  assert.doesNotMatch(style, /[^{}]*(?:brand|svg|path)[^{}]*\{[^{}]*\bfill\s*:/i)
+})
