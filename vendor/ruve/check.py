@@ -33,7 +33,7 @@ def render():
     for value in colors.values():
         require(re.fullmatch("#[A-F0-9]{6}", value), "Invalid color")
     statuses = ["success", "error", "info", "warning"]
-    require(len({colors[roles[k]] for k in statuses + ["primary", "accent"]}) == 6,
+    require(len({colors[roles[k]] for k in statuses + ["primary", "text", "background"]}) == 7,
             "Status and brand colors must be distinct")
     for bg in ("surface", "background"):
         contrast("focus", bg, 3)
@@ -43,6 +43,11 @@ def render():
     lines = [f"/* Ruve {version} | generated from tokens.json */", ":root {"]
     for key, value in colors.items():
         lines.append(f"  --ruve-{key}: {value};")
+    # Neutral steps are percentages of Dark Umber over Parchment.
+    dark, light = (bytes.fromhex(colors[k][1:]) for k in ("umber", "parchment"))
+    for step in (5, 10, 20, 30, 45, 60, 70, 80, 90, 95):
+        rgb = bytes(round((a * step + b * (100 - step)) / 100) for a, b in zip(dark, light))
+        lines.append(f"  --ruve-neutral-{step}: #{rgb.hex().upper()};")
     for key, value in data["fonts"].items():
         lines.append(f"  --ruve-font-{key}: {value};")
     for key, value in roles.items():
@@ -57,7 +62,7 @@ def digest(content):
 
 def pin(css):
     require(digest((root / "mark.svg").read_bytes()) ==
-            "23c9f4d62ac0c8f7606b388ca8c9a4868a5a93d19cd3d3a7b383f258458624f7",
+            "d8fa16bf12007109e5cab31d69e3331719ac0af65d88009b9aa92813ec8f2fcb",
             "Expected the approved isometric block r")
     return f"ruvehq/ruve-assets {version} {digest(source)} {digest(css)} {digest((root / 'mark.svg').read_bytes())}\n".encode()
 

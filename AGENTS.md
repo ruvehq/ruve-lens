@@ -13,4 +13,4 @@ Run ./check-tokens.sh on Linux to verify the pinned commit and full manifest.
 Run python3 vendor/ruve/check.py before handoff and test the rendered UI.
 Upgrade only by copying the complete tokens directory from a reviewed immutable
 release into vendor/ruve and reviewing release.lock and any local asset copies.
-Keep the mark terracotta (#C4542D) on every background. Only the lettering may switch for contrast.
+Keep the mark garnet (#A73C48) on every background. Only the lettering may switch for contrast.

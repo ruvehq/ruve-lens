@@ -1,6 +1,6 @@
 # Ruve report theme
 
-Lens pins [ruvehq/ruve-assets 1.4.1](https://github.com/ruvehq/ruve-assets/tree/9077261dad0b02ca01b0363557d00f7433aaec6e/tokens). The five files in `vendor/ruve` are byte-for-byte copies of the release. Its six brand primitives and typography were checked against the website at revision `ec77023c4dbacbc5e3e42f0a6333930310ece093`. The isometric block r SVG has Git blob ID `3110d849a321dba458634739be99db1d11b79915`.
+Lens pins [ruvehq/ruve-assets 2.0.0](https://github.com/ruvehq/ruve-assets/tree/8bb085b1b1f21482ecbd59aa39a2c8ae0c709f95/tokens). The five files in `vendor/ruve` are byte-for-byte copies of the release. Its three identity colors are Garnet, Parchment and Dark Umber. The isometric block r SVG has Git blob ID `673a85597b32f5d54f968a094d9cc443caf78b69`.
 
 ## Updating the pin
 
@@ -11,6 +11,6 @@ Lens pins [ruvehq/ruve-assets 1.4.1](https://github.com/ruvehq/ruve-assets/tree/
 
 ## Offline rendering
 
-The report inlines the shared CSS before Lens styles. The SVG keeps its geometry in a tight viewBox, with terracotta (#C4542D) in both themes. HTML supplies its namespace, and the decorative mark is hidden from assistive technology beside the product name. Fonts use shared family stacks with local fallbacks. The plugin icon comes from exports/ruve-square-light.png at the same pin. No runtime downloads are required.
+The report inlines the shared CSS before Lens styles. The SVG keeps its geometry in a tight viewBox, with garnet (#A73C48) in both themes. HTML supplies its namespace, and the decorative mark is hidden from assistive technology beside the product name. Fonts use shared family stacks with local fallbacks. The plugin icon comes from exports/ruve-square-light.png at the same pin. No runtime downloads are required.
 
-Use shared semantic roles for light surfaces, text, status and focus. Lens supplies dark surfaces and high-contrast status variants, chart shades and a darker light-mode action color. Use visible labels or values with color. Test ordinary text at 4.5 to 1 and focus and chart marks at 3 to 1.
+Use shared semantic roles for light surfaces, text, status and focus. Use Garnet actions with Parchment lettering and neutral steps for secondary details. Use visible labels or values with color. Test ordinary text at 4.5 to 1 and focus and chart marks at 3 to 1.

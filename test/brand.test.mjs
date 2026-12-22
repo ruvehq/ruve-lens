@@ -35,7 +35,8 @@ for (const scheme of ["light","dark"]) {
     }
     for (const role of ["success","opportunity","neutral-bar"]) check(role,"cool",3)
     for (const role of ["ruve-detail","ruve-surface","ruve-background"]) check(role,"ruve-text")
-    check("ruve-accent","ruve-text",3)
+    check("ruve-accent","ruve-background")
+    check("ruve-on-primary","ruve-primary")
     check("success","mint")
     check("ink","week")
   })
@@ -59,7 +60,7 @@ test("HTML embeds the pinned CSS once and preserves the canonical isometric bloc
     assert.equal(report.split(name+":").length,2,name)
 })
 
-test("the inline mark stays terracotta across themes",()=>{
-  assert.match(mark, /<path fill="#C4542D"/)
+test("the inline mark stays garnet across themes",()=>{
+  assert.match(mark, /<path fill="#A73C48"/)
   assert.doesNotMatch(style, /[^{}]*(?:brand|svg|path)[^{}]*\{[^{}]*\bfill\s*:/i)
 })

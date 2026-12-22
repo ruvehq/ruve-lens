@@ -1,26 +1,33 @@
-/* Ruve 1.4.1 | generated from tokens.json */
+/* Ruve 2.0.0 | generated from tokens.json */
 :root {
-  --ruve-terracotta: #C4542D;
-  --ruve-orange: #EC7B50;
-  --ruve-peach: #F7C2AA;
-  --ruve-cream: #FFF6EF;
-  --ruve-charcoal: #1F1F1F;
-  --ruve-white: #FFFFFF;
+  --ruve-garnet: #A73C48;
+  --ruve-parchment: #F4F0E8;
+  --ruve-umber: #272421;
   --ruve-green: #166534;
   --ruve-ochre: #854D0E;
   --ruve-red: #B91C1C;
   --ruve-blue: #1E40AF;
+  --ruve-neutral-5: #EAE6DE;
+  --ruve-neutral-10: #E0DCD4;
+  --ruve-neutral-20: #CBC7C0;
+  --ruve-neutral-30: #B6B3AC;
+  --ruve-neutral-45: #98948E;
+  --ruve-neutral-60: #797671;
+  --ruve-neutral-70: #64615D;
+  --ruve-neutral-80: #504D49;
+  --ruve-neutral-90: #3C3835;
+  --ruve-neutral-95: #312E2B;
   --ruve-font-display: "Space Grotesk Variable", sans-serif;
   --ruve-font-body: "Inter Variable", sans-serif;
   --ruve-font-mono: "IBM Plex Mono", monospace;
-  --ruve-primary: var(--ruve-terracotta);
-  --ruve-accent: var(--ruve-orange);
-  --ruve-detail: var(--ruve-peach);
-  --ruve-background: var(--ruve-cream);
-  --ruve-surface: var(--ruve-white);
-  --ruve-text: var(--ruve-charcoal);
-  --ruve-on-primary: var(--ruve-white);
-  --ruve-focus: var(--ruve-charcoal);
+  --ruve-primary: var(--ruve-garnet);
+  --ruve-accent: var(--ruve-garnet);
+  --ruve-detail: var(--ruve-parchment);
+  --ruve-background: var(--ruve-parchment);
+  --ruve-surface: var(--ruve-parchment);
+  --ruve-text: var(--ruve-umber);
+  --ruve-on-primary: var(--ruve-parchment);
+  --ruve-focus: var(--ruve-umber);
   --ruve-success: var(--ruve-green);
   --ruve-warning: var(--ruve-ochre);
   --ruve-error: var(--ruve-red);
