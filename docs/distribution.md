@@ -43,3 +43,60 @@ After runtime changes run `npm run plugin:sync`, review and commit the compiled 
 Check for one lens-report skill and no hooks or servers. Bump both plugin manifests for plugin changes so installed copies can update. Directory listing submissions require a separate decision.
 
 References: [npm npx](https://docs.npmjs.com/cli/v11/commands/npx/), [Claude plugins](https://code.claude.com/docs/en/plugins), [Claude marketplaces](https://code.claude.com/docs/en/plugin-marketplaces), [Claude installation](https://code.claude.com/docs/en/discover-plugins), [Copilot creation](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/plugins-creating), [Copilot reference](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-plugin-reference).
+
+## Real client acceptance
+
+The `clients` matrix in Deterministic checks installs official native binaries pinned in
+`scripts/clients/package-lock.json`. On Windows, macOS and Linux it creates a new
+profile and a temporary local marketplace from the checkout, calls both clients'
+marketplace add, plugin install and update commands, then checks Copilot's
+`skill list` or Claude's `plugin details`. Local marketplaces load live, so update
+checks the current version without testing a remote version upgrade.
+
+To reproduce with Node 22 and Python 3.12, from the root with no global Lens executable:
+
+```sh
+npm ci --prefix scripts/clients --ignore-scripts --no-audit --no-fund
+python scripts/clients/check.py copilot install
+python scripts/clients/check.py claude install
+```
+
+Linux CI uses `local` instead of `install` to include the slash command.
+
+```sh
+python -m pip install pexpect==4.9.0 ptyprocess==0.7.0
+python scripts/clients/check.py copilot local
+python scripts/clients/check.py claude local
+```
+
+Copilot 1.0.129 passes `-p /lens-report` as text. Its model cannot load a
+manual-only skill. The test types `/lens-report` into the interactive terminal
+after accepting trust only for the empty synthetic project. Claude Code 2.1.353
+expands `-p /ruve-lens:lens-report` directly. Review terminal prompts on upgrades.
+
+Both use a loopback Anthropic Messages test double through Copilot's documented
+provider variables (`copilot help providers-env`) or Claude's `ANTHROPIC_BASE_URL`.
+This tests the client and launcher without model inference. The server checks
+the expanded skill text and base directory and returns a tool call derived from
+the reviewed command template. Update the instruction digest in check.py only
+after reviewing a skill change. The real client must execute the tool and
+return a result. The test verifies the new private report contains the synthetic
+token count and project, excludes the private marker and matches the URL sent
+to the stub browser. No transcript, report or client output is uploaded.
+
+### Optional paid command selection
+
+Only use after explicit budget approval. Restrict the GitHub environment
+`lens-client-tests` to main with required reviewers and configure a dedicated,
+spend-limited environment secret `LENS_ANTHROPIC_TEST_KEY`. Never use personal
+client profiles or put the key in a repository variable. Dispatch Protected live
+skill check on main and explicitly approve the two-request ceiling. Without
+approval the job skips. With approval but no key it fails before client startup.
+
+The same real-client path uses one Anthropic Haiku request per client to choose
+the shell command from the reviewed skill and synthetic path. The harness sends
+at most 4096 bytes per request and limits output to 256 tokens, with a 20-second
+socket timeout and no retries. Only the exact approved command is accepted.
+The key stays in the harness. The final acknowledgement is simulated. This
+tests live model command selection, not GitHub account login, hosted Copilot
+routing or a full unfiltered model conversation.

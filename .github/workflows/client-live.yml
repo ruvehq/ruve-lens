@@ -1,0 +1,35 @@
+name: Protected live skill check
+on:
+  workflow_dispatch:
+    inputs:
+      approve:
+        description: Authorize up to two paid Anthropic Haiku calls (256 output tokens each)
+        type: boolean
+        default: false
+        required: true
+permissions:
+  contents: read
+jobs:
+  live:
+    if: github.repository == 'ruvehq/ruve-lens' && github.ref == 'refs/heads/main' && inputs.approve
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    environment: lens-client-tests
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: npm ci --prefix scripts/clients --ignore-scripts --no-audit --no-fund
+      - run: python -m pip install pexpect==4.9.0 ptyprocess==0.7.0
+      - name: Real clients with bounded Anthropic command selection
+        env:
+          LENS_ANTHROPIC_TEST_KEY: ${{ secrets.LENS_ANTHROPIC_TEST_KEY }}
+        run: |
+          python scripts/clients/check.py claude live
+          python scripts/clients/check.py copilot live
