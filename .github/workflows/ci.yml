@@ -40,9 +40,9 @@ jobs:
         with:
           python-version: '3.12'
       - run: npm ci --prefix scripts/clients --ignore-scripts --no-audit --no-fund
-      - if: runner.os != 'Linux'
-        run: python scripts/clients/check.py ${{ matrix.client }} install
-      - if: runner.os == 'Linux'
-        run: |
-          python -m pip install pexpect==4.9.0 ptyprocess==0.7.0
-          python scripts/clients/check.py ${{ matrix.client }} local
+      - if: runner.os == 'Windows'
+        run: python -m pip install pywinpty==3.0.2
+      - if: runner.os != 'Windows'
+        run: python -m pip install pexpect==4.9.0 ptyprocess==0.7.0
+      - name: Run installed slash command with loopback provider
+        run: python scripts/clients/check.py ${{ matrix.client }} local

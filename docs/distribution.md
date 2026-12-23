@@ -61,10 +61,15 @@ python scripts/clients/check.py copilot install
 python scripts/clients/check.py claude install
 ```
 
-Linux CI uses `local` instead of `install` to include the slash command.
+All three platforms use `local` in CI to exercise the actual slash command.
+Install pywinpty 3.0.2 for ConPTY on Windows or pexpect on macOS and Linux.
 
 ```sh
+# Windows
+python -m pip install pywinpty==3.0.2
+# macOS or Linux
 python -m pip install pexpect==4.9.0 ptyprocess==0.7.0
+# All platforms
 python scripts/clients/check.py copilot local
 python scripts/clients/check.py claude local
 ```
@@ -82,7 +87,9 @@ the reviewed command template. Update the instruction digest in check.py only
 after reviewing a skill change. The real client must execute the tool and
 return a result. The test verifies the new private report contains the synthetic
 token count and project, excludes the private marker and matches the URL sent
-to the stub browser. No transcript, report or client output is uploaded.
+to the stub browser. A test-only Node preload checks the installed script path and
+arguments and intercepts the OS browser launch in that process. Windows checks
+the local app data path and the rundll32 handoff. POSIX also checks file mode. No transcript, report or client output is uploaded.
 
 ### Optional paid command selection
 

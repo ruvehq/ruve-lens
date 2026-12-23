@@ -79,6 +79,69 @@ def live_command(instructions, directory, shell):
         conn.close()
 
 
+def terminal(binary, args, cwd, env, calls):
+    """Read continuously so terminal output cannot block tool execution."""
+    import queue
+    import re
+    chunks = queue.Queue()
+    options = dict(cwd=str(cwd), env=env, dimensions=(45, 140))
+    if system == "win32":
+        from winpty import PtyProcess
+        from winpty.enums import Backend
+        child = PtyProcess.spawn([str(binary), *args], backend=str(Backend.ConPTY), **options)
+        send = child.write
+    else:
+        import pexpect
+        child = pexpect.spawn(str(binary), args, encoding="utf-8", codec_errors="replace", **options)
+        send = child.send
+
+    def drain():
+        try:
+            while True:
+                chunk = child.read(4096) if system == "win32" else child.read_nonblocking(4096, timeout=None)
+                if not chunk:
+                    break
+                chunks.put(chunk)
+        except Exception:
+            pass
+        finally:
+            chunks.put(None)
+
+    def expect(label):
+        deadline = time.monotonic() + 25
+        text = ""
+        while time.monotonic() < deadline:
+            try:
+                part = chunks.get(timeout=.5)
+            except queue.Empty:
+                continue
+            if part is None:
+                break
+            text = (text + part)[-32000:]
+            if label in re.sub(r"\x1b\[[0-9;?]*[A-Za-z]", "", text):
+                return
+        raise RuntimeError("Terminal did not show " + label)
+
+    threading.Thread(target=drain, daemon=True).start()
+    try:
+        expect("Do you trust")
+        time.sleep(.5)
+        send("\r")
+        print("Trusted synthetic project only", flush=True)
+        expect("MCP Servers reloaded")
+        time.sleep(1)
+        send(slash)
+        time.sleep(.6)
+        send("\r")
+        print("Submitted", slash, "via", "ConPTY" if system == "win32" else "PTY", flush=True)
+        for _ in range(180):
+            if "result" in calls or "failed" in calls:
+                break
+            time.sleep(.25)
+    finally:
+        child.close(force=True)
+
+
 def exercise(home):
     cwd = home / "synthetic project"
     cwd.mkdir()
@@ -112,19 +175,15 @@ def exercise(home):
     if mode == "install":
         return
 
-    assert system == "linux"
+    assert mode == "local" or system == "linux"
     fixture = home / ".claude/projects/fixture"
     fixture.mkdir(parents=True, exist_ok=True)
     base = dict(sessionId="fixture", cwd=str(cwd), timestamp=datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="milliseconds").replace("+00:00","Z"))
     rows = [dict(base, type="user", message=dict(content="PRIVATE_SENTINEL")),
             dict(base, type="assistant", message=dict(content=[], usage=dict(output_tokens=873)))]
     (fixture / "fixture.jsonl").write_text("".join(json.dumps(row)+"\n" for row in rows))
-    bindir = home / "bin"
-    bindir.mkdir()
-    env["PATH"] = str(bindir) + ":" + env["PATH"]
-    browser = bindir / "xdg-open"
-    browser.write_text('#!/bin/sh\nprintf "%s" "$1" > "$HOME/opened"\n')
-    browser.chmod(0o700)
+    env["LENS_TEST_HOME"] = str(home)
+    env["NODE_OPTIONS"] = f'--require="{(ROOT / "scripts/clients/browser.cjs").as_posix()}"'
     entry = catalog / "plugins/ruve-lens/skills/lens-report/scripts/report.mjs"
     instructions = (entry.parent.parent / "SKILL.md").read_text().split("---\n", 2)[2].strip()
     # Changes to the manually invoked skill need an explicit test review.
@@ -134,7 +193,7 @@ def exercise(home):
     assert command == f"node '{entry}'" and "'" not in str(entry)
     token = secrets.token_hex(24)
     calls = []
-    shell = "bash" if copilot else "Bash"
+    shell = ("powershell" if system == "win32" else "bash") if copilot else "Bash"
 
     class Provider(BaseHTTPRequestHandler):
         def log_message(self, *_):
@@ -150,12 +209,14 @@ def exercise(home):
                 assert len(calls) < 2
                 if not calls:
                     calls.append("pending")  # Consume the single request even on failure.
-                    messages = json.dumps(body["messages"], ensure_ascii=False)
+                    messages = json.dumps(body["messages"], ensure_ascii=False).replace(r"\r\n", r"\n")
                     assert json.dumps(instructions, ensure_ascii=False)[1:-1] in messages
-                    assert str(entry.parent.parent) in messages
+                    assert any(json.dumps(path)[1:-1] in messages for path in (str(entry.parent.parent), entry.parent.parent.as_posix()))
+                    print("Verified expanded skill and installed directory", flush=True)
                     assert any(t["name"] == shell for t in body["tools"])
                     proposed = live_command(instructions, entry.parent.parent, shell) if mode == "live" else command
                     assert proposed == command
+                    print("Requested exact launcher via", shell, flush=True)
                     calls[0] = shell
                     stream(self, shell, dict(command=proposed, description="Run Lens"), 1)
                 else:
@@ -164,7 +225,8 @@ def exercise(home):
                                for t in body["messages"][-1]["content"] if isinstance(t, dict))
                     calls.append("result")
                     stream(self, None, {}, 2)
-            except Exception:
+            except Exception as error:
+                print("Provider check failed at line", error.__traceback__.tb_lineno, flush=True)
                 calls.append("failed")
                 self.send_error(400)
 
@@ -174,38 +236,22 @@ def exercise(home):
         if copilot:
             env.update(COPILOT_PROVIDER_TYPE="anthropic", COPILOT_PROVIDER_BASE_URL=url,
                        COPILOT_PROVIDER_API_KEY=token, COPILOT_MODEL="claude-sonnet-4")
-            import pexpect
             env.update(TERM="xterm-256color")
-            child = pexpect.spawn(str(binary), ["--allow-tool=shell(node:*)", "--add-dir", str(catalog)], cwd=str(cwd), env=env, dimensions=(45,140))
-            try:
-                child.expect_exact(b"Do you trust", timeout=12)
-                time.sleep(.5)
-                child.send(b"\r")
-                child.expect_exact(b"MCP Servers reloaded",timeout=12)
-                time.sleep(1)
-                child.send(slash)
-                time.sleep(.6)
-                child.send(b"\r")
-                for _ in range(45):
-                    child.expect([pexpect.TIMEOUT],timeout=1)
-                    if "result" in calls or "failed" in calls:
-                        break
-            except pexpect.ExceptionPexpect:
-                raise RuntimeError("Copilot terminal did not reach the skill") from None
-            finally:
-                child.close(force=True)
+            terminal(binary, ["--allow-tool=shell(node:*)", "--add-dir", str(catalog)], cwd, env, calls)
         else:
             env.update(ANTHROPIC_BASE_URL=url, ANTHROPIC_API_KEY=token)
             run("-p", slash, "--tools", "Bash", "--allowedTools", "Bash(node:*)", "--add-dir", str(catalog))
         server.shutdown()
     assert calls == [shell, "result"], "Expected skill expansion, exact launcher and tool result"
-    reports = list((home / ".local/share/ruve-lens/reports").glob("report-*/index.html"))
+    data = {"win32":"local", "darwin":"Library/Application Support", "linux":".local/share"}[system]
+    reports = list((home / data / "ruve-lens/reports").glob("report-*/index.html"))
     assert len(reports) == 1
     report = reports[0]
     assert (home / "opened").read_text() == report.as_uri()
     html = report.read_text()
     assert "synthetic project" in html and "<td>873</td>" in html and "PRIVATE_SENTINEL" not in html
-    assert report.stat().st_mode & 0o077 == 0
+    if system != "win32":
+        assert report.stat().st_mode & 0o077 == 0
     print(client, mode, slash, "verified private HTML and browser request")
 
 
