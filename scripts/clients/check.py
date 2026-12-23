@@ -22,7 +22,7 @@ client, mode = sys.argv[1:]
 copilot = client == "copilot"
 assert client in ("claude", "copilot") and mode in ("install", "local", "live")
 package = "@github/copilot" if copilot else "@anthropic-ai/claude-code"
-versions = json.loads(Path("scripts/clients/package.json").read_text())["dependencies"]
+versions = json.loads(Path("scripts/clients/package.json").read_text(encoding="utf-8"))["dependencies"]
 system = {"linux": "linux", "darwin": "darwin", "win32": "win32"}[sys.platform]
 arch = "arm64" if platform.machine().lower() in ("aarch64", "arm64") else "x64"
 binary = ROOT / "scripts/clients/node_modules" / f"{package}-{system}-{arch}" / (client + (".exe" if system == "win32" else ""))
@@ -185,7 +185,7 @@ def exercise(home):
     env["LENS_TEST_HOME"] = str(home)
     env["NODE_OPTIONS"] = f'--require="{(ROOT / "scripts/clients/browser.cjs").as_posix()}"'
     entry = catalog / "plugins/ruve-lens/skills/lens-report/scripts/report.mjs"
-    instructions = (entry.parent.parent / "SKILL.md").read_text().split("---\n", 2)[2].strip()
+    instructions = (entry.parent.parent / "SKILL.md").read_text(encoding="utf-8").split("---\n", 2)[2].strip()
     # Changes to the manually invoked skill need an explicit test review.
     assert hashlib.sha256(instructions.encode()).hexdigest() == "50a191db1ce2e903bc0eb17fcf2b0434ceb866a40db0c40b1180d68cb121d6a7", "Review changed skill directions"
     template = instructions.split("```sh\n", 1)[1].split("\n```", 1)[0]
@@ -247,8 +247,8 @@ def exercise(home):
     reports = list((home / data / "ruve-lens/reports").glob("report-*/index.html"))
     assert len(reports) == 1
     report = reports[0]
-    assert (home / "opened").read_text() == report.as_uri()
-    html = report.read_text()
+    assert (home / "opened").read_text(encoding="utf-8") == report.as_uri()
+    html = report.read_text(encoding="utf-8")
     assert "synthetic project" in html and "<td>873</td>" in html and "PRIVATE_SENTINEL" not in html
     if system != "win32":
         assert report.stat().st_mode & 0o077 == 0
