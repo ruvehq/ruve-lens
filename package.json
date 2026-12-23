@@ -28,6 +28,7 @@
     "docs/brand.md"
   ],
   "scripts": {
+    "plugin:sync": "npm run build && node scripts/plugin.mjs",
     "brand:sync": "node scripts/brand.mjs --write",
     "brand:check": "node scripts/brand.mjs",
     "build": "npm run brand:check && tsc",

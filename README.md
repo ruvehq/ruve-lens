@@ -4,6 +4,8 @@ A private retrospective for engineers who use Claude Code or GitHub Copilot CLI.
 
 **Ruve Lens is deterministic and contains no AI.** The open-source product uses no models, AI SDKs, embeddings, inference services, optional providers or generated advice. It reads existing records as data. Every explanation uses a versioned predicate, counts and fixed text you can inspect. No account, telemetry, background process or runtime package dependency is required.
 
+Use [the bundled plugin](#agent-commands) for Copilot CLI or Claude Code. The standalone npm installation is optional.
+
 ## Install with npm
 
 Node.js 22+ is required. **The registry alpha is pending.** With the verified prebuilt archive in your downloads directory, run this there once.
@@ -17,9 +19,9 @@ Then run **`ruve-lens`** in your project. It opens a private local report using 
 
 To try the synthetic demo without installing globally, use `npx --offline --package=./ruvehq-ruve-lens-0.1.0-alpha.1.tgz -- ruve-lens demo` in an empty directory with the archive. Once Ruve confirms ownership and releases the alpha on npm, the intended shortcuts are `npx @ruvehq/ruve-lens@alpha` or `npm install -g @ruvehq/ruve-lens@alpha`. **Do not use the registry commands until a verified release is announced.**
 
-## Optional agent commands
+## Agent commands
 
-Install the CLI globally first. The plugins only request `ruve-lens --quiet` in the current project. That opens the report locally and suppresses paths and findings in shell output. There are no hooks, background jobs, downloads on invocation, or MCP servers. The host assistant handles the slash command and may process its invocation and shell status under its own policies. Use the standalone CLI for a fully model-free workflow.
+The plugin includes Lens. You only need Node.js 22+ (`node --version`). The skill runs its own copy in quiet mode from your current project. That opens the report locally and suppresses paths and findings in shell output. There are no hooks, background jobs, downloads on invocation, or MCP servers. The host assistant handles the slash command and may process its invocation and shell status under its own policies. Use the standalone CLI for a fully model-free workflow.
 
 **Claude Code** (2.1.275+). In Claude Code, use `/plugin install ruve-lens --marketplace ruvehq/ruve-lens`, then `/reload-plugins`. Run **`/ruve-lens:lens-report`** when you want a report.
 
@@ -30,9 +32,11 @@ copilot plugin marketplace add ruvehq/ruve-lens
 copilot plugin install ruve-lens@ruvehq
 ```
 
-Start a new Copilot CLI session in your project and invoke **`/lens-report`**. Use `/skills list` to check discovery. This does not install a VS Code extension.
+Already installed? Run `copilot plugin update ruve-lens@ruvehq` in your terminal. Check `copilot plugin list` for 0.1.0-alpha.7 or later.
 
-Both installations use this repository as the marketplace. Review it before adding it. There is no public directory listing. To remove the plugin, run `claude plugin uninstall ruve-lens@ruvehq` or `copilot plugin uninstall ruve-lens@ruvehq`. If the browser does not open, run `ruve-lens --no-open` in a private terminal for the file path.
+In Copilot CLI in your project invoke **`/lens-report`**. Use `/skills list` to check discovery. This does not install a VS Code extension.
+
+Both installations use this repository as the marketplace. Review it before adding it. There is no public directory listing. To remove the plugin, run `claude plugin uninstall ruve-lens@ruvehq` or `copilot plugin uninstall ruve-lens@ruvehq`. If the browser does not open on Windows, open the newest report folder under `%LOCALAPPDATA%\ruve-lens\reports` in Explorer and double-click `index.html`.
 
 ## Find your sessions
 

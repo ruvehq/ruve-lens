@@ -25,7 +25,7 @@ The Linux install check builds a real tarball, verifies the complete file list, 
 
 ## Test the shared catalog locally
 
-Use disposable client profiles. Replace the repository argument with the absolute checkout path to avoid fetching plugins. Both clients support the .claude-plugin catalog. Claude reads the nested manifest. Copilot reads the Agent Plugins 1.0 root manifest. The skill asks for explicit invocation and uses the CLI already on PATH. Frontmatter support varies by host. Keep shell approval enabled and use only in trusted projects.
+Use disposable client profiles. Replace the repository argument with the absolute checkout path to avoid fetching plugins. Both clients support the .claude-plugin catalog. Claude reads the nested manifest. Copilot reads the Agent Plugins 1.0 root manifest. The skill asks for explicit invocation and runs its own scripts/report.mjs with Node.js 22+ from the project directory. No global Lens installation is needed. Frontmatter support varies by host. Keep shell approval enabled and use only in trusted projects.
 
 ```sh
 claude plugin validate .
@@ -37,6 +37,8 @@ copilot plugin marketplace add "$PWD"
 copilot plugin install ruve-lens@ruvehq
 copilot skill list
 ```
+
+After runtime changes run `npm run plugin:sync`, review and commit the compiled modules alongside the source. The tests compare each module with the npm build. From a clean checkout run `npm ci --ignore-scripts` and `npm test` on Windows or Linux. The plugin test stages a fresh install with spaces, uses an unrelated working directory and isolates HOME. It intercepts only browser launch to verify the exact private report URL. Windows also exercises PowerShell. To check host behavior manually, use a disposable account with Node 22+ and no global Lens command. Invoke `/lens-report` in Copilot or `/ruve-lens:lens-report` in Claude. Check the requested command points inside the installed skill, approve only that command and confirm the browser opens locally without printing findings.
 
 Check for one lens-report skill and no hooks or servers. Bump both plugin manifests for plugin changes so installed copies can update. Directory listing submissions require a separate decision.
 
